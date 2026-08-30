@@ -1,0 +1,267 @@
+"use client"
+import { useEffect, useRef, useState } from 'react'
+import PropTypes from 'prop-types'
+import L from 'leaflet'
+import { ChevronDown, ChevronUp } from 'lucide-react'
+import {
+	MapContainer,
+	Marker,
+	Popup,
+	TileLayer,
+	useMap,
+	useMapEvents,
+} from 'react-leaflet'
+import markerIcon from 'leaflet/dist/images/marker-icon.png'
+import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png'
+import markerShadow from 'leaflet/dist/images/marker-shadow.png'
+import 'leaflet/dist/leaflet.css'
+
+delete L.Icon.Default.prototype._getIconUrl
+L.Icon.Default.mergeOptions({
+	iconRetinaUrl: markerIcon2x,
+	iconUrl: markerIcon,
+	shadowUrl: markerShadow,
+})
+
+const urgencyStyles = {
+	CRITICAL: 'bg-red-500/20 text-red-300 ring-red-500/30',
+	HIGH: 'bg-orange-500/20 text-orange-300 ring-orange-500/30',
+	MEDIUM: 'bg-yellow-500/20 text-yellow-300 ring-yellow-500/30',
+}
+
+const markerColors = {
+	CRITICAL: '#EF4444',
+	HIGH: '#F97316',
+	MEDIUM: '#EAB308',
+	IN_PROGRESS: '#10B981',
+	COMPLETED: '#3B82F6',
+	SHELTER: '#3B82F6',
+}
+
+function createCustomIcon(urgency, status) {
+	const normalizedStatus = String(status ?? '').toUpperCase()
+	const normalizedUrgency = String(urgency ?? '').toUpperCase()
+	const isAccepted = normalizedStatus === 'ACCEPTED' || normalizedStatus === 'IN_PROGRESS'
+	const isShelter = normalizedStatus === 'COMPLETED' || normalizedStatus === 'SHELTER' || normalizedUrgency === 'SHELTER'
+	const color = isAccepted
+		? markerColors.IN_PROGRESS
+		: isShelter
+			? markerColors.COMPLETED
+			: markerColors[normalizedUrgency] ?? markerColors.MEDIUM
+	const haloClass = isAccepted
+		? 'map-pin-halo-accepted'
+		: isShelter
+			? 'map-pin-halo-shelter'
+			: normalizedUrgency === 'CRITICAL'
+			? 'map-pin-halo-critical'
+			: 'map-pin-halo-priority'
+
+	return L.divIcon({
+		className: 'custom-map-pin',
+		html: `<div class="map-pin-wrapper"><span class="map-pin-halo ${haloClass}"></span><svg xmlns="http://www.w3.org/2000/svg" width="38" height="48" viewBox="0 0 38 48" aria-hidden="true">
+			<path d="M19 1C9.06 1 1 9.06 1 19c0 13.5 18 27 18 27s18-13.5 18-27C37 9.06 28.94 1 19 1Z" fill="${color}" stroke="#fff" stroke-width="2"/>
+			<circle cx="19" cy="19" r="6" fill="#0f172a" stroke="#fff" stroke-width="2"/>
+		</svg></div>`,
+		iconSize: [38, 48],
+		iconAnchor: [19, 46],
+		popupAnchor: [0, -46],
+	})
+}
+
+const legendItems = [
+	{ key: 'critical', symbol: '🔴', label: 'Critical Priority', color: markerColors.CRITICAL },
+	{ key: 'high', symbol: '🟠', label: 'High Priority', color: markerColors.HIGH },
+	{ key: 'medium', symbol: '🟡', label: 'Medium Priority', color: markerColors.MEDIUM },
+	{ key: 'accepted', symbol: '🟢', label: 'Task Accepted (In Progress)', color: markerColors.IN_PROGRESS },
+	{ key: 'shelter', symbol: '🔵', label: 'Completed / Shelter Location', color: markerColors.COMPLETED },
+]
+
+function RequestPopup({ request, onAcceptTask }) {
+	const urgencyClass = urgencyStyles[request.urgency] ?? 'bg-slate-700 text-slate-300 ring-slate-600'
+
+	return (
+		<div className="min-w-56 space-y-3 bg-slate-900 p-1 text-sm text-slate-300">
+			<div className="flex items-start justify-between gap-3">
+				<div>
+					<p className="font-semibold text-slate-100">{request.id}</p>
+					<p className="text-xs text-slate-400">{request.category}</p>
+				</div>
+				<span className={`rounded-full px-2 py-1 text-xs font-semibold ring-1 ${urgencyClass}`}>
+					{request.urgency}
+				</span>
+			</div>
+			<dl className="space-y-1 text-xs">
+				<div className="flex justify-between gap-4">
+					<dt className="text-slate-400">Requester</dt>
+					<dd className="text-right font-medium text-slate-100">{request.requesterName}</dd>
+				</div>
+				<div className="flex justify-between gap-4">
+					<dt className="text-slate-400">Phone</dt>
+					<dd className="text-right font-medium text-slate-100">{request.phone}</dd>
+				</div>
+			</dl>
+			<p className="border-t border-slate-700 pt-2 text-xs leading-relaxed text-slate-400">
+				{request.description}
+			</p>
+			{(request.status === 'UNASSIGNED' || request.status === 'PENDING') && (
+				<button
+					type="button"
+					className="w-full rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-400 transition-colors hover:bg-red-500/20"
+					onClick={() => onAcceptTask(request.id)}
+				>
+					Accept Rescue Task
+				</button>
+			)}
+		</div>
+	)
+}
+
+function FlyToSelected({ selectedRequest, markerRefs }) {
+	const map = useMap()
+
+	useEffect(() => {
+		if (!selectedRequest) return
+
+		const { lat, lng } = selectedRequest.location
+		map.flyTo([lat, lng], 16, { duration: 1.5 })
+		markerRefs.current[selectedRequest.id]?.openPopup()
+	}, [map, markerRefs, selectedRequest])
+
+	return null
+}
+
+function MapScrollGuard() {
+	useMapEvents({
+		wheel: (event) => event.originalEvent.stopPropagation(),
+	})
+
+	return null
+}
+
+FlyToSelected.propTypes = {
+	selectedRequest: PropTypes.shape({
+		id: PropTypes.string.isRequired,
+		location: PropTypes.shape({
+			lat: PropTypes.number.isRequired,
+			lng: PropTypes.number.isRequired,
+		}).isRequired,
+	}),
+	markerRefs: PropTypes.shape({ current: PropTypes.object }).isRequired,
+}
+
+RequestPopup.propTypes = {
+	request: PropTypes.shape({
+		id: PropTypes.string.isRequired,
+		requesterName: PropTypes.string.isRequired,
+		phone: PropTypes.string.isRequired,
+		category: PropTypes.string.isRequired,
+		urgency: PropTypes.string.isRequired,
+		status: PropTypes.string.isRequired,
+		location: PropTypes.shape({
+			lat: PropTypes.number.isRequired,
+			lng: PropTypes.number.isRequired,
+		}).isRequired,
+		description: PropTypes.string.isRequired,
+	}).isRequired,
+	onAcceptTask: PropTypes.func.isRequired,
+}
+
+function MapView({ requests, camps, onAcceptTask, selectedRequestId }) {
+	const markerRefs = useRef({})
+	const [activeLegendKeys, setActiveLegendKeys] = useState(() => new Set(legendItems.map((item) => item.key)))
+	const [isLegendExpanded, setIsLegendExpanded] = useState(true)
+	const isLegendActive = (key) => activeLegendKeys.has(key)
+	const toggleLegendKey = (key) => {
+		setActiveLegendKeys((currentKeys) => {
+			const nextKeys = new Set(currentKeys)
+			if (nextKeys.has(key)) nextKeys.delete(key)
+			else nextKeys.add(key)
+			return nextKeys
+		})
+	}
+	const visibleRequests = requests.filter((request) => isLegendActive(getLegendKey(request.urgency, request.status)))
+	const visibleCamps = isLegendActive('shelter') ? camps : []
+	const selectedRequest = visibleRequests.find((request) => request.id === selectedRequestId) ?? null
+
+	return (
+		<div className="relative h-full w-full overflow-hidden">
+			<MapContainer
+				center={[12.8406, 80.1534]}
+				zoom={13}
+				className="h-full min-h-[28rem] w-full"
+				scrollWheelZoom
+			>
+				<MapScrollGuard />
+				<FlyToSelected selectedRequest={selectedRequest} markerRefs={markerRefs} />
+				<TileLayer
+					attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+					url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+				/>
+
+				{visibleRequests.map((request) => (
+				<Marker
+					key={request.id}
+					position={[request.location.lat, request.location.lng]}
+					icon={createCustomIcon(request.urgency, request.status)}
+					ref={(marker) => {
+						if (marker) markerRefs.current[request.id] = marker
+						else delete markerRefs.current[request.id]
+					}}
+				>
+					<Popup>
+						<RequestPopup request={request} onAcceptTask={onAcceptTask} />
+					</Popup>
+				</Marker>
+				))}
+
+				{visibleCamps.map((camp) => (
+				<Marker
+					key={camp.id}
+					position={[camp.location.lat, camp.location.lng]}
+					icon={createCustomIcon('SHELTER', 'SHELTER')}
+				>
+					<Popup>
+							<div className="min-w-48 bg-slate-900 p-1 text-sm text-slate-300">
+								<p className="font-semibold text-slate-100">{camp.name}</p>
+							<p className="mt-1 text-xs text-slate-400">
+								{camp.occupiedBeds} of {camp.totalBeds} beds occupied
+							</p>
+						</div>
+					</Popup>
+				</Marker>
+				))}
+			</MapContainer>
+
+			<div className="absolute bottom-5 left-5 z-[1000] rounded-xl border border-slate-700/60 bg-slate-900/90 p-3 shadow-2xl backdrop-blur-md">
+				<button type="button" className="flex w-full items-center justify-between gap-8 text-left" onClick={() => setIsLegendExpanded((expanded) => !expanded)} aria-expanded={isLegendExpanded}>
+					<span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Incident priority</span>
+					{isLegendExpanded ? <ChevronDown size={15} className="text-slate-500" aria-label="Collapse legend" /> : <ChevronUp size={15} className="text-slate-500" aria-label="Expand legend" />}
+				</button>
+				{isLegendExpanded && <div className="mt-2 grid grid-cols-1 gap-y-1">
+					{legendItems.map((item) => (
+						<button key={item.label} type="button" className={`flex items-center gap-2.5 py-1 text-left text-xs transition-opacity ${isLegendActive(item.key) ? 'text-slate-300' : 'text-slate-600 opacity-60'}`} onClick={() => toggleLegendKey(item.key)} aria-pressed={isLegendActive(item.key)}>
+							<span aria-hidden="true">{item.symbol}</span>
+							<span>{item.label}</span>
+						</button>
+					))}
+				</div>}
+			</div>
+		</div>
+	)
+}
+
+function getLegendKey(urgency, status) {
+	const normalizedStatus = String(status ?? '').toUpperCase()
+	if (normalizedStatus === 'ACCEPTED' || normalizedStatus === 'IN_PROGRESS') return 'accepted'
+	if (normalizedStatus === 'COMPLETED' || normalizedStatus === 'SHELTER') return 'shelter'
+	return String(urgency ?? '').toLowerCase()
+}
+
+MapView.propTypes = {
+	requests: PropTypes.arrayOf(PropTypes.object).isRequired,
+	camps: PropTypes.arrayOf(PropTypes.object).isRequired,
+	onAcceptTask: PropTypes.func.isRequired,
+	selectedRequestId: PropTypes.string,
+}
+
+export default MapView
