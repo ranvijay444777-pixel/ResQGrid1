@@ -1,19 +1,29 @@
 "use client"
 import Link from 'next/link'
-import { usePathname, useRouter } from 'next/navigation'
-import { AlertTriangle, Activity, Map, LogIn } from 'lucide-react'
+import { usePathname } from 'next/navigation'
+import { useSession, signOut } from 'next-auth/react'
+import { AlertTriangle, Activity, Map, LogIn, LogOut } from 'lucide-react'
 
-const tabs = [
-    { href: '/map', label: 'Map View', icon: Map, key: 'map' },
-    { href: '/SOS', label: 'Submit SOS', icon: AlertTriangle, key: 'sos' },
-    { href: '/adminConsole', label: 'Command Center', icon: Activity, key: 'activity' },
+const allTabs = [
+    { href: '/map', label: 'Map View', icon: Map, key: 'map', requiresAuth: true },
+    { href: '/SOS', label: 'Submit SOS', icon: AlertTriangle, key: 'sos', requiresAuth: false },
+    { href: '/adminConsole', label: 'Command Center', icon: Activity, key: 'activity', requiresAuth: true },
 ]
 
 function Navbar() {
     const pathname = usePathname()
-    const router = useRouter()
+    const { data: session, status } = useSession()
 
+    const isLoggedIn = status === 'authenticated'
+    const isLoading = status === 'loading'
     const isLoginActive = pathname === '/login'
+
+    // Filter tabs based on session status
+    const visibleTabs = allTabs.filter(tab => !tab.requiresAuth || isLoggedIn)
+
+    const handleLogout = async () => {
+        await signOut({ callbackUrl: '/login' })
+    }
 
     return (
         <header className="flex min-h-16 flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-slate-900 px-6 py-3">
@@ -31,39 +41,56 @@ function Navbar() {
 
             {/* Navigation Links */}
             <nav className="order-3 flex w-full items-center justify-center gap-1 sm:order-2 sm:w-auto" aria-label="Primary navigation">
-                {tabs.map(({ href, label, icon: Icon, key }) => {
-                    const isActive = pathname === href
+                {isLoading ? (
+                    // Skeleton loader while NextAuth checks session
+                    <div className="h-9 w-48 animate-pulse rounded-md bg-slate-800/60" />
+                ) : (
+                    visibleTabs.map(({ href, label, icon: Icon, key }) => {
+                        const isActive = pathname === href
 
-                    return (
-                        <Link
-                            key={key}
-                            href={href}
-                            className={`inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium transition-colors sm:px-4 ${
-                                isActive
-                                    ? 'border-red-500/30 bg-red-500/10 text-red-400'
-                                    : 'border-transparent text-slate-400 hover:border-slate-700 hover:bg-slate-800 hover:text-slate-100'
-                            }`}
-                        >
-                            <Icon size={15} aria-hidden="true" />
-                            {label}
-                        </Link>
-                    )
-                })}
+                        return (
+                            <Link
+                                key={key}
+                                href={href}
+                                className={`inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium transition-colors sm:px-4 ${
+                                    isActive
+                                        ? 'border-red-500/30 bg-red-500/10 text-red-400'
+                                        : 'border-transparent text-slate-400 hover:border-slate-700 hover:bg-slate-800 hover:text-slate-100'
+                                }`}
+                            >
+                                <Icon size={15} aria-hidden="true" />
+                                {label}
+                            </Link>
+                        )
+                    })
+                )}
             </nav>
 
-            {/* Login Action */}
+            {/* Auth Button */}
             <div className="order-2 flex items-center sm:order-3">
-                <Link
-                    href="/login"
-                    className={`inline-flex items-center gap-2 rounded-md border px-3.5 py-1.5 text-sm font-medium transition-all ${
-                        isLoginActive
-                            ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-400'
-                            : 'border-slate-700 bg-slate-800 text-slate-200 hover:border-slate-600 hover:bg-slate-700 hover:text-white active:scale-95'
-                    }`}
-                >
-                    <LogIn size={15} aria-hidden="true" />
-                    Login
-                </Link>
+                {isLoading ? (
+                    <div className="h-8 w-20 animate-pulse rounded-md bg-slate-800/60" />
+                ) : isLoggedIn ? (
+                    <button
+                        onClick={handleLogout}
+                        className="inline-flex items-center gap-2 rounded-md border border-slate-700 bg-slate-800 px-3.5 py-1.5 text-sm font-medium text-slate-200 transition-all hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-400 active:scale-95"
+                    >
+                        <LogOut size={15} aria-hidden="true" />
+                        Logout
+                    </button>
+                ) : (
+                    <Link
+                        href="/login"
+                        className={`inline-flex items-center gap-2 rounded-md border px-3.5 py-1.5 text-sm font-medium transition-all ${
+                            isLoginActive
+                                ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-400'
+                                : 'border-slate-700 bg-slate-800 text-slate-200 hover:border-slate-600 hover:bg-slate-700 hover:text-white active:scale-95'
+                        }`}
+                    >
+                        <LogIn size={15} aria-hidden="true" />
+                        Login
+                    </Link>
+                )}
             </div>
         </header>
     )

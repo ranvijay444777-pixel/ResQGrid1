@@ -13,16 +13,6 @@ export default async function DashboardPage() {
     <main style={styles.container}>
       <header style={styles.header}>
         <h1>Dashboard</h1>
-        <form
-          action={async () => {
-            "use server"
-            await signOut({ redirectTo: "/login" })
-          }}
-        >
-          <button type="submit" style={styles.logoutBtn}>
-            Sign Out
-          </button>
-        </form>
       </header>
 
       <section style={styles.content}>
