@@ -1,7 +1,7 @@
 "use client"
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { AlertTriangle, Activity, Map } from 'lucide-react'
+import { AlertTriangle, Activity, Map, LogIn } from 'lucide-react'
 
 const tabs = [
     { href: '/map', label: 'Map View', icon: Map, key: 'map' },
@@ -13,11 +13,11 @@ function Navbar() {
     const pathname = usePathname()
     const router = useRouter()
 
-    // Match exact href instead of manually checking keys
-    const activeTab = tabs.find((tab) => tab.href === pathname) || tabs[0]
+    const isLoginActive = pathname === '/login'
 
     return (
         <header className="flex min-h-16 flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-slate-900 px-6 py-3">
+            {/* Logo Section */}
             <div className="flex items-center gap-3">
                 <div className="relative flex h-8 w-8 items-center justify-center rounded-md border border-slate-700 bg-slate-950">
                     <span className="absolute h-3 w-3 rounded-full bg-red-500/25" />
@@ -29,6 +29,7 @@ function Navbar() {
                 </div>
             </div>
 
+            {/* Navigation Links */}
             <nav className="order-3 flex w-full items-center justify-center gap-1 sm:order-2 sm:w-auto" aria-label="Primary navigation">
                 {tabs.map(({ href, label, icon: Icon, key }) => {
                     const isActive = pathname === href
@@ -50,21 +51,20 @@ function Navbar() {
                 })}
             </nav>
 
-            <label className="order-2 flex items-center gap-2 text-xs text-slate-500 sm:order-3">
-                <span className="hidden md:inline">Perspective</span>
-                <select 
-                    className="rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-200 outline-none focus:border-slate-500" 
-                    value={activeTab.key} 
-                    onChange={(event) => {
-                        const target = tabs.find((t) => t.key === event.target.value)
-                        if (target) router.push(target.href)
-                    }}
+            {/* Login Action */}
+            <div className="order-2 flex items-center sm:order-3">
+                <Link
+                    href="/login"
+                    className={`inline-flex items-center gap-2 rounded-md border px-3.5 py-1.5 text-sm font-medium transition-all ${
+                        isLoginActive
+                            ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-400'
+                            : 'border-slate-700 bg-slate-800 text-slate-200 hover:border-slate-600 hover:bg-slate-700 hover:text-white active:scale-95'
+                    }`}
                 >
-                    <option value="map">Map View</option>
-                    <option value="sos">Submit SOS</option>
-                    <option value="activity">Command Center</option>
-                </select>
-            </label>
+                    <LogIn size={15} aria-hidden="true" />
+                    Login
+                </Link>
+            </div>
         </header>
     )
 }
