@@ -2,11 +2,12 @@
 import { useState } from 'react'
 import PropTypes from 'prop-types'
 import { MapPin } from 'lucide-react'
+import { createIncident } from '@/app/actions/incidentActions'
 
 const categories = ['Medical Supplies', 'Boat Rescue', 'Food & Water', 'Shelter']
 const urgencyLevels = ['CRITICAL', 'HIGH', 'MEDIUM']
 
-function SOSForm({ onSubmitSuccess }) {
+function SOSForm({ onSubmitSuccess = () => {} }) {
 	const [fullName, setFullName] = useState('')
 	const [phone, setPhone] = useState('')
 	const [category, setCategory] = useState('Medical Supplies')
@@ -15,6 +16,7 @@ function SOSForm({ onSubmitSuccess }) {
 	const [location, setLocation] = useState({ lat: null, lng: null })
 	const [locationMessage, setLocationMessage] = useState('')
 	const [errors, setErrors] = useState({})
+	const [loading, setLoading] = useState(false)
 
 	const handleUseCurrentLocation = () => {
 		setLocationMessage('')
@@ -34,7 +36,7 @@ function SOSForm({ onSubmitSuccess }) {
 		)
 	}
 
-	const handleSubmit = (event) => {
+	const handleSubmit = async (event) => {
 		event.preventDefault()
 
 		const nextErrors = {}
@@ -50,7 +52,9 @@ function SOSForm({ onSubmitSuccess }) {
 		setErrors(nextErrors)
 		if (Object.keys(nextErrors).length > 0) return
 
-		onSubmitSuccess({
+		setLoading(true)
+
+		const data = {
 			id: `REQ-${Date.now()}`,
 			requesterName: fullName.trim(),
 			phone: phone.trim(),
@@ -60,14 +64,37 @@ function SOSForm({ onSubmitSuccess }) {
 			location,
 			status: 'UNASSIGNED',
 			timestamp: new Date().toISOString(),
-		})
+		}
 
-		setFullName('')
-		setPhone('')
-		setDescription('')
-		setLocation({ lat: null, lng: null })
-		setLocationMessage('')
-		setErrors({})
+		try {
+			const formData = new FormData()
+			formData.set('fullName', data.requesterName)
+			formData.set('phone', data.phone)
+			formData.set('category', data.category)
+			formData.set('urgency', data.urgency)
+			formData.set('description', data.description)
+			formData.set('lat', String(data.location.lat))
+			formData.set('lng', String(data.location.lng))
+
+			console.log('[SOSForm] Submitting payload:', formData)
+			const result = await createIncident(formData)
+			console.log('[SOSForm] Server Action Result:', result)
+
+			setFullName('')
+			setPhone('')
+			setCategory('Medical Supplies')
+			setUrgency('HIGH')
+			setDescription('')
+			setLocation({ lat: null, lng: null })
+			setLocationMessage('')
+			setErrors({})
+
+			await onSubmitSuccess?.({ ...data, id: result.id })
+		} catch (error) {
+			setLocationMessage(error.message || 'Unable to submit emergency request.')
+		} finally {
+			setLoading(false)
+		}
 	}
 
 	const inputClass = 'w-full rounded-lg border border-slate-700 bg-slate-800/60 px-3 py-2 text-slate-100 outline-none transition-colors placeholder:text-slate-500 focus:border-red-500'
@@ -155,15 +182,15 @@ function SOSForm({ onSubmitSuccess }) {
 				{errors.location && <p className="text-xs text-red-400">{errors.location}</p>}
 			</div>
 
-			<button type="submit" className="w-full rounded-lg bg-red-600 px-4 py-3 font-semibold text-white shadow-lg shadow-red-600/20 transition-colors hover:bg-red-700">
-				Submit Emergency Request
+			<button type="submit" disabled={loading} className="w-full rounded-lg bg-red-600 px-4 py-3 font-semibold text-white shadow-lg shadow-red-600/20 transition-colors hover:bg-red-700 disabled:cursor-wait disabled:opacity-60">
+				{loading ? 'Submitting Emergency Request...' : 'Submit Emergency Request'}
 			</button>
 		</form>
 	)
 }
 
 SOSForm.propTypes = {
-	onSubmitSuccess: PropTypes.func.isRequired,
+	onSubmitSuccess: PropTypes.func,
 }
 
 export default SOSForm

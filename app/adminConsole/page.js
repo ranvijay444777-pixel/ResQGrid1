@@ -11,14 +11,33 @@ import {
 	Truck,
 	Users,
 } from 'lucide-react'
-import { mockReliefCamps, mockRequests } from '@/data/mockData.js'
+import { useEffect } from 'react'
+import { getIncidents } from '@/app/actions/incidentActions'
 
 function AdminConsole() {
 	const [requestedSupplies, setRequestedSupplies] = useState([])
 	const [dispatchedSupplies, setDispatchedSupplies] = useState([])
-	const activeRequests = mockRequests.filter((request) => request.status !== 'COMPLETED')
-	const availableBeds = mockReliefCamps.reduce((total, camp) => total + camp.totalBeds - camp.occupiedBeds, 0)
-	const activeVolunteers = mockReliefCamps.reduce((total, camp) => total + camp.activeVolunteers, 0)
+	const [incidents, setIncidents] = useState([])
+	const activeRequests = incidents.filter((request) => request.status !== 'COMPLETED')
+	const availableBeds = 0
+	const activeVolunteers = 0
+
+	useEffect(() => {
+		let isCurrent = true
+
+		const loadIncidents = async () => {
+			const nextIncidents = await getIncidents()
+			if (isCurrent) setIncidents(nextIncidents)
+		}
+
+		loadIncidents()
+		const intervalId = setInterval(loadIncidents, 5000)
+
+		return () => {
+			isCurrent = false
+			clearInterval(intervalId)
+		}
+	}, [])
 	const metrics = [
 		{ label: 'Active SOS Requests', value: activeRequests.length, trend: 'Current open incidents', icon: AlertCircle, accent: 'text-red-400', glow: 'bg-red-500' },
 		{ label: 'Critical Operations', value: activeRequests.filter((request) => request.urgency === 'CRITICAL').length, trend: 'Requires priority response', icon: Truck, accent: 'text-orange-400', glow: 'bg-orange-400' },
@@ -90,7 +109,7 @@ function AdminConsole() {
 								</tr>
 							</thead>
 							<tbody>
-								{mockReliefCamps.map((camp) => {
+								{[].map((camp) => {
 									const occupancy = Math.round((camp.occupiedBeds / camp.totalBeds) * 100)
 									const isHighCapacity = occupancy > 80
 									const suppliesRequested = requestedSupplies.includes(camp.id)
