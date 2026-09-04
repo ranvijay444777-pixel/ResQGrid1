@@ -1,5 +1,5 @@
 "use client"
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import PropTypes from 'prop-types'
 import L from 'leaflet'
 import { ChevronDown, ChevronUp } from 'lucide-react'
@@ -68,6 +68,32 @@ function createCustomIcon(urgency, status) {
 	})
 }
 
+function getUrgencyColor(urgency) {
+	return {
+		CRITICAL: '#ef4444',
+		HIGH: '#f97316',
+		MEDIUM: '#eab308',
+		LOW: '#3b82f6',
+	}[String(urgency ?? '').toUpperCase()] ?? '#3b82f6'
+}
+
+function createRequestIcon(urgency, status) {
+	const normalizedStatus = String(status ?? '').toUpperCase()
+	const shouldPulse = normalizedStatus === 'PENDING' || normalizedStatus === 'UNASSIGNED' || normalizedStatus === ''
+	const waveColor = getUrgencyColor(urgency)
+	const waves = shouldPulse
+		? `<span class="pulse-wave" style="width:32px;height:32px;left:3px;top:7px;background-color:${waveColor};opacity:0.35"></span><span class="pulse-wave" style="width:32px;height:32px;left:3px;top:7px;background-color:${waveColor};opacity:0.35;animation-delay:1s"></span>`
+		: ''
+
+	return L.divIcon({
+		className: 'custom-map-pin',
+		html: `<div class="map-pin-wrapper" style="position:relative;width:38px;height:48px">${waves}<span style="position:relative;z-index:1">${createCustomIcon(urgency, status).options.html.match(/<svg[\s\S]*<\/svg>/)?.[0] ?? ''}</span></div>`,
+		iconSize: [38, 48],
+		iconAnchor: [19, 46],
+		popupAnchor: [0, -46],
+	})
+}
+
 const legendItems = [
 	{ key: 'critical', symbol: '🔴', label: 'Critical Priority', color: markerColors.CRITICAL },
 	{ key: 'high', symbol: '🟠', label: 'High Priority', color: markerColors.HIGH },
@@ -83,8 +109,8 @@ function RequestPopup({ request, onAcceptTask }) {
 		<div className="min-w-56 space-y-3 bg-slate-900 p-1 text-sm text-slate-300">
 			<div className="flex items-start justify-between gap-3">
 				<div>
-					<p className="font-semibold text-slate-100">{request.id}</p>
-					<p className="text-xs text-slate-400">{request.category}</p>
+					<p className="font-semibold text-slate-100">{request.title || request.fullName || 'Emergency Request'}</p>
+					<p className="text-xs text-slate-400">{request.category || 'General'}</p>
 				</div>
 				<span className={`rounded-full px-2 py-1 text-xs font-semibold ring-1 ${urgencyClass}`}>
 					{request.urgency}
@@ -93,11 +119,11 @@ function RequestPopup({ request, onAcceptTask }) {
 			<dl className="space-y-1 text-xs">
 				<div className="flex justify-between gap-4">
 					<dt className="text-slate-400">Requester</dt>
-					<dd className="text-right font-medium text-slate-100">{request.requesterName}</dd>
+					<dd className="text-right font-medium text-slate-100">{request.fullName || request.name || 'Anonymous'}</dd>
 				</div>
 				<div className="flex justify-between gap-4">
 					<dt className="text-slate-400">Phone</dt>
-					<dd className="text-right font-medium text-slate-100">{request.phone}</dd>
+					<dd className="text-right font-medium text-slate-100">{request.phone || request.contactPhone || 'No phone provided'}</dd>
 				</div>
 			</dl>
 			<p className="border-t border-slate-700 pt-2 text-xs leading-relaxed text-slate-400">
@@ -180,8 +206,14 @@ function MapView({ requests, camps, onAcceptTask, selectedRequestId }) {
 		})
 	}
 	const visibleRequests = requests.filter((request) => isLegendActive(getLegendKey(request.urgency, request.status)))
+	const validVisibleRequests = visibleRequests.filter((request) => {
+		const lat = Number(request.location?.lat ?? request.lat)
+		const lng = Number(request.location?.lng ?? request.lng)
+
+		return !Number.isNaN(lat) && !Number.isNaN(lng)
+	})
 	const visibleCamps = isLegendActive('shelter') ? camps : []
-	const selectedRequest = visibleRequests.find((request) => request.id === selectedRequestId) ?? null
+	const selectedRequest = validVisibleRequests.find((request) => request.id === selectedRequestId) ?? null
 
 	return (
 		<div className="relative h-full w-full overflow-hidden">
@@ -198,11 +230,15 @@ function MapView({ requests, camps, onAcceptTask, selectedRequestId }) {
 					url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
 				/>
 
-				{visibleRequests.map((request) => (
+				{validVisibleRequests.map((request) => {
+					const lat = Number(request.location?.lat ?? request.lat)
+					const lng = Number(request.location?.lng ?? request.lng)
+
+					return (
 				<Marker
 					key={request.id}
-					position={[request.location.lat, request.location.lng]}
-					icon={createCustomIcon(request.urgency, request.status)}
+					position={[lat, lng]}
+					icon={createRequestIcon(request.urgency, request.status)}
 					ref={(marker) => {
 						if (marker) markerRefs.current[request.id] = marker
 						else delete markerRefs.current[request.id]
@@ -212,7 +248,8 @@ function MapView({ requests, camps, onAcceptTask, selectedRequestId }) {
 						<RequestPopup request={request} onAcceptTask={onAcceptTask} />
 					</Popup>
 				</Marker>
-				))}
+					)
+				})}
 
 				{visibleCamps.map((camp) => (
 				<Marker
@@ -264,4 +301,4 @@ MapView.propTypes = {
 	selectedRequestId: PropTypes.string,
 }
 
-export default MapView
+export default memo(MapView)

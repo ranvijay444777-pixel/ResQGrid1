@@ -2,8 +2,9 @@
 import { useState } from 'react'
 import { Check, Filter, Search } from 'lucide-react'
 import dynamic from 'next/dynamic'
+import { useEffect } from 'react'
+import { getIncidents } from '@/app/actions/incidentActions'
 const MapView = dynamic(() => import('@/components/MapView.js'), { ssr: false })
-import { mockReliefCamps, mockRequests } from '@/data/mockData.js'
 
 const categories = [
 	'Medical Supplies',
@@ -27,11 +28,28 @@ const statusStyles = {
 }
 
 function ResponderMap() {
-	const [requests, setRequests] = useState(mockRequests)
-	const [camps] = useState(mockReliefCamps)
+	const [requests, setRequests] = useState([])
+	const [camps] = useState([])
 	const [selectedRequestId, setSelectedRequestId] = useState(null)
 	const [searchQuery, setSearchQuery] = useState('')
 	const [selectedCategories, setSelectedCategories] = useState(categories)
+
+	useEffect(() => {
+		let isCurrent = true
+
+		const loadRequests = async () => {
+			const incidents = await getIncidents()
+			if (isCurrent) setRequests(incidents)
+		}
+
+		loadRequests()
+		const intervalId = setInterval(loadRequests, 5000)
+
+		return () => {
+			isCurrent = false
+			clearInterval(intervalId)
+		}
+	}, [])
 
 	const handleAcceptTask = (id) => {
 		setRequests((currentRequests) => currentRequests.map((request) => (
@@ -48,8 +66,9 @@ function ResponderMap() {
 	}
 
 	const visibleRequests = requests.filter((request) => {
-		const searchText = `${request.id} ${request.category} ${request.requesterName} ${request.phone} ${request.description}`.toLowerCase()
-		return searchText.includes(searchQuery.toLowerCase().trim()) && selectedCategories.includes(request.category)
+		const category = request.category || 'General Emergency'
+		const searchText = `${request.id || ''} ${category} ${request.requesterName || ''} ${request.phone || ''} ${request.description || ''}`.toLowerCase()
+		return searchText.includes(searchQuery.toLowerCase().trim()) && selectedCategories.includes(category)
 	})
 
 	return (
@@ -63,7 +82,7 @@ function ResponderMap() {
 				<div className="mt-5 space-y-1">
 					{categories.map((category) => {
 						const checked = selectedCategories.includes(category)
-						const count = requests.filter((request) => request.category === category).length
+							const count = requests.filter((request) => (request.category || 'General Emergency') === category).length
 						return (
 							<label key={category} className="flex cursor-pointer items-center justify-between rounded-md px-2 py-2 text-xs text-slate-300 hover:bg-slate-800">
 								<span className="flex items-center gap-2">
@@ -103,14 +122,14 @@ function ResponderMap() {
 						return (
 							<article key={request.id} className={`cursor-pointer space-y-3 rounded-md border p-4 transition-colors ${isSelected ? 'border-red-500 bg-slate-800' : 'border-slate-800 bg-slate-950/40 hover:border-slate-700 hover:bg-slate-900'}`} onClick={() => setSelectedRequestId(request.id)} role="button" tabIndex={0} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') setSelectedRequestId(request.id) }}>
 								<div className="flex items-start justify-between gap-2">
-									<div><p className="font-semibold text-slate-100">{request.id}</p><p className="mt-1 text-xs text-slate-500">{request.category}</p></div>
-									<span className={`rounded-full border px-2 py-1 text-[10px] font-semibold ${statusStyles[request.status] ?? urgencyStyles[request.urgency]}`}>
-										{request.status === 'PENDING' ? request.urgency : request.status.replace('_', ' ')}
+									<div><p className="font-semibold text-slate-100">{request.id || 'Unknown request'}</p><p className="mt-1 text-xs text-slate-500">{request.category || 'General Emergency'}</p></div>
+									<span className={`rounded-full border px-2 py-1 text-[10px] font-semibold ${statusStyles[request.status || 'PENDING'] ?? urgencyStyles[request.urgency || 'HIGH']}`}>
+										{(request.status || 'PENDING') === 'PENDING' ? (request.urgency || 'HIGH') : (request.status || 'PENDING').replace('_', ' ')}
 									</span>
 								</div>
-								<div className="space-y-1 text-xs"><p className="text-slate-300">{request.requesterName}</p><p className="text-slate-500">{request.phone}</p></div>
-								<p className="text-xs leading-relaxed text-slate-400">{request.description}</p>
-								{request.status === 'PENDING' || request.status === 'UNASSIGNED' ? <button type="button" className="w-full rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-400 hover:bg-red-500/20" onClick={(event) => { event.stopPropagation(); setSelectedRequestId(request.id); handleAcceptTask(request.id) }}>Accept Task</button> : <p className={`flex items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-xs font-semibold ${request.status === 'COMPLETED' ? 'border-sky-500/20 bg-sky-500/10 text-sky-400' : 'border-emerald-500/20 bg-emerald-500/10 text-emerald-400'}`}><Check size={14} />{request.status === 'COMPLETED' ? 'Completed' : 'Task in progress'}</p>}
+								<div className="space-y-1 text-xs"><p className="text-slate-300">{request.requesterName || 'Anonymous requester'}</p><p className="text-slate-500">{request.phone || 'No phone number provided'}</p></div>
+								<p className="text-xs leading-relaxed text-slate-400">{request.description || ''}</p>
+								{(request.status || 'PENDING') === 'PENDING' || (request.status || 'PENDING') === 'UNASSIGNED' ? <button type="button" className="w-full rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-400 hover:bg-red-500/20" onClick={(event) => { event.stopPropagation(); setSelectedRequestId(request.id); handleAcceptTask(request.id) }}>Accept Task</button> : <p className={`flex items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-xs font-semibold ${(request.status || 'PENDING') === 'COMPLETED' ? 'border-sky-500/20 bg-sky-500/10 text-sky-400' : 'border-emerald-500/20 bg-emerald-500/10 text-emerald-400'}`}><Check size={14} />{(request.status || 'PENDING') === 'COMPLETED' ? 'Completed' : 'Task in progress'}</p>}
 							</article>
 						)
 					})}
