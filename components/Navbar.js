@@ -1,13 +1,54 @@
 "use client"
+
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useSession, signOut } from 'next-auth/react'
-import { AlertTriangle, Activity, Map, LogIn, LogOut } from 'lucide-react'
+import {
+    AlertTriangle,
+    Activity,
+    Map,
+    LogIn,
+    LogOut,
+    Shield,
+    Key
+} from 'lucide-react'
 
 const allTabs = [
-    { href: '/map', label: 'Map View', icon: Map, key: 'map', requiresAuth: true },
-    { href: '/SOS', label: 'Submit SOS', icon: AlertTriangle, key: 'sos', requiresAuth: false },
-    { href: '/adminConsole', label: 'Command Center', icon: Activity, key: 'activity', requiresAuth: true },
+    {
+        href: '/map',
+        label: 'Map View',
+        icon: Map,
+        requiresAuth: true,
+        allowedRoles: ['responder', 'root'],
+    },
+    {
+        href: '/SOS',
+        label: 'Submit SOS',
+        icon: AlertTriangle,
+        requiresAuth: false,
+        allowedRoles: [],
+    },
+    {
+        href: '/adminConsole',
+        label: 'Command Center',
+        icon: Activity,
+        requiresAuth: true,
+        allowedRoles: ['responder', 'root'],
+    },
+    {
+        href: '/createResp',
+        label: 'Manage Responders',
+        icon: Shield,
+        requiresAuth: true,
+        allowedRoles: ['root'],
+    },
+    {
+        href: '/changePassword',
+        label: 'Change Password',
+        icon: Key,
+        requiresAuth: true,
+        allowedRoles: ['root','responder'],
+    },
 ]
 
 function Navbar() {
@@ -18,8 +59,22 @@ function Navbar() {
     const isLoading = status === 'loading'
     const isLoginActive = pathname === '/login'
 
-    // Filter tabs based on session status
-    const visibleTabs = allTabs.filter(tab => !tab.requiresAuth || isLoggedIn)
+    const role = session?.user?.role
+
+    const visibleTabs = allTabs.filter((tab) => {
+        // Public page
+        if (!tab.requiresAuth) {
+            return true
+        }
+
+        // Not logged in
+        if (!isLoggedIn) {
+            return false
+        }
+
+        // Check role
+        return tab.allowedRoles.includes(role)
+    })
 
     const handleLogout = async () => {
         await signOut({ callbackUrl: '/login' })
@@ -27,22 +82,31 @@ function Navbar() {
 
     return (
         <header className="flex min-h-16 flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-slate-900 px-6 py-3">
-            {/* Logo Section */}
+
+            {/* Logo */}
             <div className="flex items-center gap-3">
                 <div className="relative flex h-8 w-8 items-center justify-center rounded-md border border-slate-700 bg-slate-950">
                     <span className="absolute h-3 w-3 rounded-full bg-red-500/25" />
                     <span className="relative h-2 w-2 rounded-full bg-emerald-400" />
                 </div>
+
                 <div>
-                    <p className="text-base font-semibold tracking-tight text-slate-100">ResQGrid</p>
-                    <p className="hidden text-[10px] text-slate-500 sm:block">Enterprise Crisis Response Network</p>
+                    <p className="text-base font-semibold tracking-tight text-slate-100">
+                        ResQGrid
+                    </p>
+
+                    <p className="hidden text-[10px] text-slate-500 sm:block">
+                        Enterprise Crisis Response Network
+                    </p>
                 </div>
             </div>
 
-            {/* Navigation Links */}
-            <nav className="order-3 flex w-full items-center justify-center gap-1 sm:order-2 sm:w-auto" aria-label="Primary navigation">
+            {/* Navigation */}
+            <nav
+                className="order-3 flex w-full items-center justify-center gap-1 sm:order-2 sm:w-auto"
+                aria-label="Primary navigation"
+            >
                 {isLoading ? (
-                    // Skeleton loader while NextAuth checks session
                     <div className="h-9 w-48 animate-pulse rounded-md bg-slate-800/60" />
                 ) : (
                     visibleTabs.map(({ href, label, icon: Icon, key }) => {
@@ -50,7 +114,7 @@ function Navbar() {
 
                         return (
                             <Link
-                                key={key}
+                                key={href}
                                 href={href}
                                 className={`inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium transition-colors sm:px-4 ${
                                     isActive
@@ -66,7 +130,7 @@ function Navbar() {
                 )}
             </nav>
 
-            {/* Auth Button */}
+            {/* Auth */}
             <div className="order-2 flex items-center sm:order-3">
                 {isLoading ? (
                     <div className="h-8 w-20 animate-pulse rounded-md bg-slate-800/60" />
