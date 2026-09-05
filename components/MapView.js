@@ -94,6 +94,50 @@ function createRequestIcon(urgency, status) {
 	})
 }
 
+function createResponderIcon() {
+	return L.divIcon({
+		className: 'responder-marker',
+		html: `<div style="background-color: #0f172a; border: 2px solid #38bdf8; width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 8px rgba(0,0,0,0.8);"><div style="width: 8px; height: 8px; background-color: #38bdf8; border-radius: 50%;"></div></div>`,
+		iconSize: [26, 26],
+		iconAnchor: [13, 13],
+	})
+}
+
+/**
+ * Extract lat/lng from responder object supporting multiple formats:
+ * - Direct: responder.lat and responder.lng
+ * - Neo4j Point: responder.location.y (lat) and responder.location.x (lng)
+ * - GeoJSON: responder.location.coordinates[1] (lat) and responder.location.coordinates[0] (lng)
+ */
+function extractResponderCoordinates(responder) {
+	// Try direct properties first
+	if (responder.lat !== undefined && responder.lng !== undefined) {
+		return {
+			lat: Number(responder.lat),
+			lng: Number(responder.lng),
+		}
+	}
+
+	// Try Neo4j Point format (y = lat, x = lng)
+	if (responder.location?.y !== undefined && responder.location?.x !== undefined) {
+		return {
+			lat: Number(responder.location.y),
+			lng: Number(responder.location.x),
+		}
+	}
+
+	// Try GeoJSON format (coordinates = [lng, lat])
+	if (Array.isArray(responder.location?.coordinates) && responder.location.coordinates.length >= 2) {
+		return {
+			lat: Number(responder.location.coordinates[1]),
+			lng: Number(responder.location.coordinates[0]),
+		}
+	}
+
+	// Fallback to zeros
+	return { lat: 0, lng: 0 }
+}
+
 const legendItems = [
 	{ key: 'critical', symbol: '🔴', label: 'Critical Priority', color: markerColors.CRITICAL },
 	{ key: 'high', symbol: '🟠', label: 'High Priority', color: markerColors.HIGH },
@@ -138,6 +182,23 @@ function RequestPopup({ request, onAcceptTask }) {
 					Accept Rescue Task
 				</button>
 			)}
+		</div>
+	)
+}
+
+function ResponderPopup({ responder }) {
+	return (
+		<div className="min-w-48 space-y-2 bg-slate-900 p-1 text-sm text-slate-300">
+			<div>
+				<p className="font-semibold text-slate-100">{responder.fullName}</p>
+				<p className="text-xs text-slate-400">Responder</p>
+			</div>
+			<dl className="space-y-1 text-xs">
+				<div className="flex justify-between gap-4">
+					<dt className="text-slate-400">Phone</dt>
+					<dd className="text-right font-medium text-slate-100">{responder.phone}</dd>
+				</div>
+			</dl>
 		</div>
 	)
 }
@@ -192,7 +253,16 @@ RequestPopup.propTypes = {
 	onAcceptTask: PropTypes.func.isRequired,
 }
 
-function MapView({ requests, camps, onAcceptTask, selectedRequestId }) {
+ResponderPopup.propTypes = {
+	responder: PropTypes.shape({
+		id: PropTypes.string.isRequired,
+		fullName: PropTypes.string.isRequired,
+		phone: PropTypes.string.isRequired,
+		role: PropTypes.string.isRequired,
+	}).isRequired,
+}
+
+function MapView({ requests, camps, onAcceptTask, selectedRequestId, responders = [] }) {
 	const markerRefs = useRef({})
 	const [activeLegendKeys, setActiveLegendKeys] = useState(() => new Set(legendItems.map((item) => item.key)))
 	const [isLegendExpanded, setIsLegendExpanded] = useState(true)
@@ -211,6 +281,11 @@ function MapView({ requests, camps, onAcceptTask, selectedRequestId }) {
 		const lng = Number(request.location?.lng ?? request.lng)
 
 		return !Number.isNaN(lat) && !Number.isNaN(lng)
+	})
+	const validResponders = responders.filter((responder) => {
+		const { lat, lng } = extractResponderCoordinates(responder)
+
+		return !Number.isNaN(lat) && !Number.isNaN(lng) && lat !== 0 && lng !== 0
 	})
 	const visibleCamps = isLegendActive('shelter') ? camps : []
 	const selectedRequest = validVisibleRequests.find((request) => request.id === selectedRequestId) ?? null
@@ -250,6 +325,22 @@ function MapView({ requests, camps, onAcceptTask, selectedRequestId }) {
 				</Marker>
 					)
 				})}
+
+{validResponders.map((responder) => {
+				const { lat, lng } = extractResponderCoordinates(responder)
+
+				return (
+					<Marker
+						key={`responder-${responder.id}`}
+						position={[lat, lng]}
+						icon={createResponderIcon()}
+					>
+						<Popup>
+							<ResponderPopup responder={responder} />
+						</Popup>
+					</Marker>
+				)
+			})}
 
 				{visibleCamps.map((camp) => (
 				<Marker
@@ -299,6 +390,7 @@ MapView.propTypes = {
 	camps: PropTypes.arrayOf(PropTypes.object).isRequired,
 	onAcceptTask: PropTypes.func.isRequired,
 	selectedRequestId: PropTypes.string,
+	responders: PropTypes.arrayOf(PropTypes.object),
 }
 
 export default memo(MapView)

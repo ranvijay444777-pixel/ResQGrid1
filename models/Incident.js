@@ -4,9 +4,17 @@ const IncidentSchema = new mongoose.Schema(
   {
     fullName: { type: String, required: true },
     phone: { type: String, required: true },
+    victimId: { type: String, default: null },
+    medicalNotes: { type: String, default: "" },
+    address: { type: String, default: "" },
     category: { type: String, required: true },
     urgency: { type: String, required: true },
     description: { type: String, required: true },
+    status: {
+      type: String,
+      enum: ["PENDING", "CLUBBED", "ASSIGNED", "RESOLVED"],
+      default: "PENDING",
+    },
     location: {
       lat: { type: Number, required: true },
       lng: { type: Number, required: true },

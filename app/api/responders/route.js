@@ -2,6 +2,7 @@ import { auth } from "@/auth";
 import {dbConnect} from "@/lib/dbConnect";
 import User from "@/models/User";
 import bcrypt from "bcryptjs";
+import { syncResponderToNeo4j } from "@/utils/neo4jSync";
 
 export async function POST(request) {
   try {
@@ -24,7 +25,18 @@ export async function POST(request) {
     }
 
     // Get form data
-    const { name, email, password, type, location} = await request.json();
+    const {
+      name,
+      email,
+      password,
+      phone,
+      type,
+      responderRole,
+      capabilities,
+      organization,
+      locationName,
+      location,
+    } = await request.json();
 
     // Validate fields
     if (!name || !email || !password) {
@@ -53,11 +65,19 @@ export async function POST(request) {
     const responder = await User.create({
       name,
       email,
+      phone,
       password: hashedPassword,
       role: "responder",
       type,
-      location
+      responderRole,
+      capabilities,
+      organization,
+      locationName,
+      location,
     });
+
+    // Sync responder to Neo4j
+    await syncResponderToNeo4j(responder);
 
     return Response.json(
       {
@@ -67,6 +87,7 @@ export async function POST(request) {
           name: responder.name,
           email: responder.email,
           role: responder.role,
+          type: responder.type,
         },
       },
       { status: 201 }

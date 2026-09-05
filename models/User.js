@@ -4,6 +4,7 @@ const UserSchema = new mongoose.Schema(
   {
     name: { type: String, required: true },
     email: { type: String, required: true, unique: true },
+    phone: { type: String, default: "" },
     password: { type: String, required: true },
     image: { type: String },
     role: {
@@ -13,8 +14,19 @@ const UserSchema = new mongoose.Schema(
     },
     type: {
         type: String,
-        default: null,
+      enum: ["medical", "food and water", "flood and shelter"],
+      default: "medical",
     },
+    capabilities: { type: [String], default: [] },
+    responderRole: { type: String, default: "Responder" },
+    organization: { type: String, default: "" },
+    status: {
+      type: String,
+      enum: ["AVAILABLE", "DISPATCHED", "OFFLINE", "DELAYED"],
+      default: "AVAILABLE",
+    },
+    lastPingTimestamp: { type: Number, default: null },
+    locationName: { type: String, default: "" },
 
     // Exact responder location
     location: {

@@ -3,6 +3,7 @@
 import { dbConnect } from "@/lib/db"
 import Incident from "@/models/Incident"
 import { runCypher } from "@/lib/neo4j"
+import { syncSOSSubmissionToNeo4j } from "@/utils/neo4jSync"
 
 export async function createIncident(formData) {
   const fullName = formData.get("fullName") || "Anonymous"
@@ -10,6 +11,10 @@ export async function createIncident(formData) {
   const category = formData.get("category")
   const urgency = formData.get("urgency")
   const description = formData.get("description")
+  const victimId = formData.get("victimId") || null
+  const medicalNotes = formData.get("medicalNotes") || ""
+  const address = formData.get("address") || ""
+  const status = formData.get("status") || "PENDING"
   const lat = formData.get("lat")
   const lng = formData.get("lng")
   const numericLat = Number(lat)
@@ -23,34 +28,21 @@ export async function createIncident(formData) {
     category,
     urgency,
     description,
+    victimId,
+    medicalNotes,
+    address,
+    status,
     location: { lat: numericLat, lng: numericLng },
   })
 
   try {
-    await runCypher(
-      `
-        CREATE (incident:Incident {
-          id: $id,
-          fullName: $fullName,
-          phone: $phone,
-          category: $category,
-          urgency: $urgency,
-          description: $description
-        })
-        CREATE (location:Location { lat: $lat, lng: $lng })
-        CREATE (incident)-[:LOCATED_AT]->(location)
-      `,
-      {
-        id: mongoDoc._id.toString(),
-        fullName,
-        phone,
-        category,
-        urgency,
-        description,
-        lat: numericLat,
-        lng: numericLng,
-      },
-    )
+    await syncSOSSubmissionToNeo4j({
+      ...mongoDoc.toObject(),
+      incidentId: mongoDoc._id.toString(),
+      victimId: victimId || undefined,
+      medicalNotes,
+      address,
+    })
     console.log("[createIncident] Neo4j write succeeded")
   } catch (error) {
     console.error("[createIncident] Neo4j Error:", error)
@@ -62,16 +54,18 @@ export async function createIncident(formData) {
 
 export async function getIncidents() {
   const incidents = await runCypher(`
-    MATCH (incident:Incident)-[:LOCATED_AT]->(location:Location)
+    MATCH (victim:Victim)-[:SUBMITTED_SOS]->(incident:Incident)
     RETURN incident.id AS id,
-      incident.fullName AS fullName,
-      incident.phone AS phone,
-      incident.category AS category,
+      victim.id AS victimId,
+      victim.fullName AS fullName,
+      victim.phone AS phone,
+      incident.emergencyType AS category,
       incident.urgency AS urgency,
       incident.status AS status,
+      incident.address AS address,
       incident.description AS description,
-      location.lat AS lat,
-      location.lng AS lng
+      incident.location.latitude AS lat,
+      incident.location.longitude AS lng
     ORDER BY incident.urgency DESC
   `)
 
@@ -94,11 +88,13 @@ export async function getResponders() {
   return runCypher(`
     MATCH (responder:Responder)
     RETURN responder.id AS id,
-      responder.name AS name,
+      responder.fullName AS fullName,
+      responder.phone AS phone,
+      responder.status AS status,
       responder.type AS type,
-      responder.lat AS lat,
-      responder.lng AS lng,
-      responder.status AS status
-    ORDER BY responder.name ASC
+      responder.organization AS organization,
+      responder.location.latitude AS lat,
+      responder.location.longitude AS lng
+    ORDER BY responder.fullName ASC
   `)
 }
