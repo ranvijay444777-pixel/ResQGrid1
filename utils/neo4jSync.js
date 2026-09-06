@@ -80,20 +80,24 @@ export async function syncResponderToNeo4j(responder) {
 
   return runWithSession(
     `
-      MERGE (responder:Responder {id: $id})
-      SET responder.fullName = $fullName,
+        MERGE (responder:Responder {id: $id})
+        SET responder.username = $username,
+          responder.fullName = $fullName,
           responder.phone = $phone,
           responder.status = $status,
           responder.type = $type,
-          responder.role = $role,
+          responder.role = 'responder',
+          responder.lat = toFloat($latitude),
+          responder.lng = toFloat($longitude),
           responder.capabilities = $capabilities,
           responder.organization = $organization,
           responder.lastPingTimestamp = $lastPingTimestamp,
-          responder.location = point({latitude: $latitude, longitude: $longitude})
+          responder.location = point({latitude: toFloat($latitude), longitude: toFloat($longitude)})
       RETURN responder.id AS id
     `,
     {
       id: toId(document._id ?? document.id, "responder.id"),
+      username: String(document.username ?? document.name ?? "responder"),
       fullName: String(document.fullName ?? document.name ?? "Unnamed responder"),
       phone: String(document.phone ?? document.phoneNumber ?? ""),
       status: String(document.status ?? "AVAILABLE").toUpperCase(),

@@ -88,13 +88,14 @@ export async function getResponders() {
   return runCypher(`
     MATCH (responder:Responder)
     RETURN responder.id AS id,
+      responder.username AS username,
       responder.fullName AS fullName,
       responder.phone AS phone,
       responder.status AS status,
       responder.type AS type,
       responder.organization AS organization,
-      responder.location.latitude AS lat,
-      responder.location.longitude AS lng
+      coalesce(responder.lat, responder.location.latitude) AS lat,
+      coalesce(responder.lng, responder.location.longitude) AS lng
     ORDER BY responder.fullName ASC
   `)
 }

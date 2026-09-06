@@ -1,103 +1,73 @@
-import { auth } from "@/auth";
-import {dbConnect} from "@/lib/dbConnect";
+import { NextResponse } from "next/server";
+import { dbConnect } from "@/lib/dbConnect";
 import User from "@/models/User";
 import bcrypt from "bcryptjs";
-import { syncResponderToNeo4j } from "@/utils/neo4jSync";
 
-export async function POST(request) {
+export async function POST(req) {
   try {
-    // Check authentication
-    const session = await auth();
+    await dbConnect();
 
-    if (!session) {
-      return Response.json(
-        { error: "Unauthorized" },
-        { status: 401 }
-      );
-    }
+    const body = await req.json();
+    const { name, email, password, type, location } = body;
 
-    // Check authorization
-    if (session.user.role !== "root") {
-      return Response.json(
-        { error: "Forbidden" },
-        { status: 403 }
-      );
-    }
+    // Responder locations are stored as [latitude, longitude].
+    const lat = Number(location?.coordinates?.[0]);
+    const lng = Number(location?.coordinates?.[1]);
 
-    // Get form data
-    const {
-      name,
-      email,
-      password,
-      phone,
-      type,
-      responderRole,
-      capabilities,
-      organization,
-      locationName,
-      location,
-    } = await request.json();
-
-    // Validate fields
-    if (!name || !email || !password) {
-      return Response.json(
-        { error: "All fields are required" },
+    if (!name || !email || !password || isNaN(lat) || isNaN(lng)) {
+      return NextResponse.json(
+        { error: "Missing required responder fields or coordinates." },
         { status: 400 }
       );
     }
 
-    await dbConnect();
-
-    // Check if email already exists
-    const existingUser = await User.findOne({ email });
-
-    if (existingUser) {
-      return Response.json(
-        { error: "A user with this email already exists" },
+    // Check specific duplicate constraints
+    const existingEmail = await User.findOne({ email: email.toLowerCase() });
+    if (existingEmail) {
+      return NextResponse.json(
+        { error: "A responder with this email already exists." },
         { status: 409 }
       );
     }
 
-    // Hash password
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // Create responder
-    const responder = await User.create({
+    // Save with backwards-compatible properties for MapView
+    const newResponder = await User.create({
+      username: name,
+      fullName: name,
       name,
-      email,
-      phone,
+      email: email.toLowerCase(),
       password: hashedPassword,
       role: "responder",
       type,
-      responderRole,
-      capabilities,
-      organization,
-      locationName,
-      location,
+      teamType: type,
+      lat,
+      lng,
+      location: {
+        type: "Point",
+        coordinates: [lat, lng],
+        lat,
+        lng,
+      },
     });
 
-    // Sync responder to Neo4j
-    await syncResponderToNeo4j(responder);
-
-    return Response.json(
-      {
-        message: "Responder team created successfully",
-        responder: {
-          id: responder._id,
-          name: responder.name,
-          email: responder.email,
-          role: responder.role,
-          type: responder.type,
-        },
-      },
+    return NextResponse.json(
+      { success: true, responder: newResponder },
       { status: 201 }
     );
-
   } catch (error) {
-    console.error("Create responder error:", error);
+    // Handle MongoDB duplicate key errors (code 11000)
+    if (error.code === 11000) {
+      const duplicateField = Object.keys(error.keyPattern || {})[0] || "field";
+      return NextResponse.json(
+        { error: `A responder with this ${duplicateField} already exists.` },
+        { status: 409 }
+      );
+    }
 
-    return Response.json(
-      { error: "Failed to create responder team" },
+    return NextResponse.json(
+      { error: error.message || "Internal Server Error" },
       { status: 500 }
     );
   }

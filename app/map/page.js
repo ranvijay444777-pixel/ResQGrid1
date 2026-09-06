@@ -4,6 +4,7 @@ import { Check, Filter, Search } from 'lucide-react'
 import dynamic from 'next/dynamic'
 import { useEffect } from 'react'
 import { getIncidents } from '@/app/actions/incidentActions'
+import { getResponders as getMongoResponders } from '@/app/actions/userActions'
 const MapView = dynamic(() => import('@/components/MapView.js'), { ssr: false })
 
 const categories = [
@@ -29,6 +30,7 @@ const statusStyles = {
 
 function ResponderMap() {
 	const [requests, setRequests] = useState([])
+	const [responders, setResponders] = useState([])
 	const [camps] = useState([])
 	const [selectedRequestId, setSelectedRequestId] = useState(null)
 	const [searchQuery, setSearchQuery] = useState('')
@@ -38,8 +40,11 @@ function ResponderMap() {
 		let isCurrent = true
 
 		const loadRequests = async () => {
-			const incidents = await getIncidents()
-			if (isCurrent) setRequests(incidents)
+			const [incidents, nextResponders] = await Promise.all([getIncidents(), getMongoResponders()])
+			if (isCurrent) {
+				setRequests(incidents)
+				setResponders(nextResponders)
+			}
 		}
 
 		loadRequests()
@@ -102,7 +107,7 @@ function ResponderMap() {
 
 			<section className="min-h-[32rem] min-w-0 bg-slate-950 p-3">
 				<div className="h-full min-h-[32rem] overflow-hidden border border-slate-800 bg-slate-900">
-					<MapView camps={camps} onAcceptTask={handleAcceptTask} requests={visibleRequests} selectedRequestId={selectedRequestId} />
+					<MapView camps={camps} onAcceptTask={handleAcceptTask} requests={visibleRequests} responders={responders} selectedRequestId={selectedRequestId} />
 				</div>
 			</section>
 

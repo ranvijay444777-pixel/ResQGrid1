@@ -44,8 +44,8 @@ export default function CreateResponderForm() {
                     location: {
                         type: "Point",
                         coordinates: [
-                            Number(form.longitude),
                             Number(form.latitude),
+                            Number(form.longitude),
                         ],
                     },
                 }),

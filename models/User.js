@@ -3,8 +3,12 @@ import mongoose from "mongoose"
 const UserSchema = new mongoose.Schema(
   {
     name: { type: String, required: true },
+    username: { type: String, default: "" },
+    fullName: { type: String, default: "" },
     email: { type: String, required: true, unique: true },
     phone: { type: String, default: "" },
+    lat: { type: Number },
+    lng: { type: Number },
     password: { type: String, required: true },
     image: { type: String },
     role: {
@@ -17,6 +21,7 @@ const UserSchema = new mongoose.Schema(
       enum: ["medical", "food and water", "flood and shelter"],
       default: "medical",
     },
+    teamType: { type: String, default: "General" },
     capabilities: { type: [String], default: [] },
     responderRole: { type: String, default: "Responder" },
     organization: { type: String, default: "" },
@@ -36,7 +41,7 @@ const UserSchema = new mongoose.Schema(
             default: "Point",
         },
         coordinates: {
-            type: [Number],
+            type: [Number],// [latitude, longitude]
             default: undefined,
         },
     },
