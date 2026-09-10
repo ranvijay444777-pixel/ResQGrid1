@@ -136,7 +136,7 @@ export async function syncSOSSubmissionToNeo4j(sosData) {
           incident.status = $status,
           incident.urgency = $urgency,
           incident.createdAt = $createdAt,
-          incident.location = point({latitude: $latitude, longitude: $longitude})
+          incident.location = point({latitude: toFloat($latitude), longitude: toFloat($longitude)})
       MERGE (victim)-[submission:SUBMITTED_SOS]->(incident)
       SET submission.timestamp = $submittedAt
       RETURN victim.id AS victimId, incident.id AS incidentId

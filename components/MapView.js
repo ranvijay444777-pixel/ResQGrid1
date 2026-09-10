@@ -94,6 +94,18 @@ function createRequestIcon(urgency, status) {
     })
 }
 
+function getCoordinates(item) {
+    const geoJsonCoordinates = item.location?.coordinates
+    if (Array.isArray(geoJsonCoordinates) && geoJsonCoordinates.length >= 2) {
+        return { lat: Number(geoJsonCoordinates[1]), lng: Number(geoJsonCoordinates[0]) }
+    }
+
+    return {
+        lat: Number(item.location?.lat ?? item.lat),
+        lng: Number(item.location?.lng ?? item.lng),
+    }
+}
+
 // Fixed: Added 'bg-transparent border-0' to clear default Leaflet box styles and fixed popup anchor
 const responderIcon = L.divIcon({
     className: 'responder-black-pin bg-transparent border-0',
@@ -179,9 +191,9 @@ function FlyToSelected({ selectedRequest, markerRefs }) {
     useEffect(() => {
         if (!selectedRequest) return
 
-        const lat = Number(selectedRequest.location?.lat ?? selectedRequest.lat)
-        const lng = Number(selectedRequest.location?.lng ?? selectedRequest.lng)
+        const { lat, lng } = getCoordinates(selectedRequest)
 
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return
         map.flyTo([lat, lng], 16, { duration: 1.5 })
         markerRefs.current[selectedRequest.id]?.openPopup()
     }, [map, markerRefs, selectedRequest])
@@ -200,8 +212,14 @@ function MapScrollGuard() {
 function MapBounds({ requests, responders }) {
     const map = useMap()
     const points = [
-        ...requests.map((request) => [request.location?.lat ?? request.lat, request.location?.lng ?? request.lng]),
-        ...responders.map((responder) => [responder.location?.lat ?? responder.lat, responder.location?.lng ?? responder.lng]),
+        ...requests.map((request) => {
+            const { lat, lng } = getCoordinates(request)
+            return [lat, lng]
+        }),
+        ...responders.map((responder) => {
+            const { lat, lng } = getCoordinates(responder)
+            return [lat, lng]
+        }),
     ]
     const boundsKey = points.map(([lat, lng]) => `${lat}:${lng}`).join('|')
 
@@ -275,10 +293,9 @@ function MapView({ requests = [], responders = [], selectedRequestId, onAcceptTa
     }
     const visibleRequests = requests.filter((request) => isLegendActive(getLegendKey(request.urgency, request.status)))
     const validVisibleRequests = visibleRequests.filter((request) => {
-        const lat = Number(request.location?.lat ?? request.lat)
-        const lng = Number(request.location?.lng ?? request.lng)
+        const { lat, lng } = getCoordinates(request)
 
-        return !Number.isNaN(lat) && !Number.isNaN(lng)
+        return Number.isFinite(lat) && Number.isFinite(lng) && lat !== 0 && lng !== 0
     })
 
     // Fixed: Handles both flat lat/lng properties and nested location objects safely
@@ -309,8 +326,7 @@ function MapView({ requests = [], responders = [], selectedRequestId, onAcceptTa
                 />
 
                 {validVisibleRequests.map((request) => {
-                    const lat = Number(request.location?.lat ?? request.lat)
-                    const lng = Number(request.location?.lng ?? request.lng)
+                    const { lat, lng } = getCoordinates(request)
 
                     return (
                         <Marker
@@ -386,7 +402,8 @@ function getLegendKey(urgency, status) {
     const normalizedStatus = String(status ?? '').toUpperCase()
     if (normalizedStatus === 'ACCEPTED' || normalizedStatus === 'IN_PROGRESS') return 'accepted'
     if (normalizedStatus === 'COMPLETED' || normalizedStatus === 'SHELTER') return 'shelter'
-    return String(urgency ?? '').toLowerCase()
+    const normalizedUrgency = String(urgency ?? '').toLowerCase()
+    return ['critical', 'high', 'medium'].includes(normalizedUrgency) ? normalizedUrgency : 'high'
 }
 
 MapView.propTypes = {

@@ -47,8 +47,8 @@ export default function SosForm() {
     formData.set('category', category)
     formData.set('urgency', urgency)
     formData.set('description', description.trim())
-    formData.set('lat', String(location.lat))
-    formData.set('lng', String(location.lng))
+    formData.set('lat', String(Number(location.lat)))
+    formData.set('lng', String(Number(location.lng)))
 
     try {
       const result = await createIncident(formData)

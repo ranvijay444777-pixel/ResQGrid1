@@ -20,6 +20,12 @@ export async function createIncident(formData) {
   const numericLat = Number(lat)
   const numericLng = Number(lng)
 
+  if (!Number.isFinite(numericLat) || !Number.isFinite(numericLng)
+    || numericLat < -90 || numericLat > 90
+    || numericLng < -180 || numericLng > 180) {
+    throw new TypeError("A valid latitude and longitude are required")
+  }
+
   await dbConnect()
 
   const mongoDoc = await Incident.create({
@@ -32,7 +38,12 @@ export async function createIncident(formData) {
     medicalNotes,
     address,
     status,
-    location: { lat: numericLat, lng: numericLng },
+    location: {
+      type: "Point",
+      coordinates: [numericLng, numericLat],
+      lat: numericLat,
+      lng: numericLng,
+    },
   })
 
   try {
@@ -76,7 +87,12 @@ export async function getIncidents() {
     title: (doc.fullName && doc.category) ? `${doc.fullName} - ${doc.category}` : (doc.category || "Emergency Request"),
     lat: Number(doc.lat),
     lng: Number(doc.lng),
-    location: { lat: Number(doc.lat), lng: Number(doc.lng) },
+    location: {
+      type: "Point",
+      coordinates: [Number(doc.lng), Number(doc.lat)],
+      lat: Number(doc.lat),
+      lng: Number(doc.lng),
+    },
     status: doc.status || "PENDING",
     category: doc.category || "General Emergency",
     urgency: doc.urgency || "HIGH",

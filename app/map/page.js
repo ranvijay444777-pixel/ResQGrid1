@@ -9,11 +9,16 @@ const MapView = dynamic(() => import('@/components/MapView.js'), { ssr: false })
 
 const categories = [
 	'Medical Supplies',
+	'Medical',
 	'Flood Evacuation',
+	'Boat Rescue',
 	'Food & Water',
 	'Power Outage',
 	'Shelter Request',
+	'Shelter',
 	'Structural Damage',
+	'Fire',
+	'General Emergency',
 ]
 const urgencyStyles = {
 	CRITICAL: 'border-red-500/30 bg-red-500/10 text-red-400',
@@ -72,8 +77,9 @@ function ResponderMap() {
 
 	const visibleRequests = requests.filter((request) => {
 		const category = request.category || 'General Emergency'
-		const searchText = `${request.id || ''} ${category} ${request.requesterName || ''} ${request.phone || ''} ${request.description || ''}`.toLowerCase()
-		return searchText.includes(searchQuery.toLowerCase().trim()) && selectedCategories.includes(category)
+		const searchText = `${request.id || ''} ${category} ${request.requesterName || request.fullName || ''} ${request.phone || ''} ${request.description || ''}`.toLowerCase()
+		const selectedCategory = selectedCategories.some((selectedCategoryName) => selectedCategoryName.toLowerCase() === category.toLowerCase())
+		return searchText.includes(searchQuery.toLowerCase().trim()) && selectedCategory
 	})
 
 	return (

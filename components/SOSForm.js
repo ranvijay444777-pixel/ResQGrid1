@@ -61,7 +61,10 @@ function SOSForm({ onSubmitSuccess = () => {} }) {
 			category,
 			urgency,
 			description: description.trim(),
-			location,
+			location: {
+				lat: Number(location.lat),
+				lng: Number(location.lng),
+			},
 			status: 'UNASSIGNED',
 			timestamp: new Date().toISOString(),
 		}
@@ -73,8 +76,8 @@ function SOSForm({ onSubmitSuccess = () => {} }) {
 			formData.set('category', data.category)
 			formData.set('urgency', data.urgency)
 			formData.set('description', data.description)
-			formData.set('lat', String(data.location.lat))
-			formData.set('lng', String(data.location.lng))
+			formData.set('lat', String(Number(data.location.lat)))
+			formData.set('lng', String(Number(data.location.lng)))
 
 			console.log('[SOSForm] Submitting payload:', formData)
 			const result = await createIncident(formData)

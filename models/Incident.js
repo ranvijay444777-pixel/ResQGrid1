@@ -16,6 +16,15 @@ const IncidentSchema = new mongoose.Schema(
       default: "PENDING",
     },
     location: {
+      type: {
+        type: String,
+        enum: ["Point"],
+        default: "Point",
+      },
+      coordinates: {
+        type: [Number],
+        default: undefined,
+      },
       lat: { type: Number, required: true },
       lng: { type: Number, required: true },
     },
