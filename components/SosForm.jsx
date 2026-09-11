@@ -3,11 +3,16 @@
 import { useState } from 'react'
 import { createIncident } from '@/app/actions/incidentActions'
 
-const categories = ['Medical', 'Fire', 'Flood Evacuation']
+const categories = [
+  { value: 'medical', label: 'Medical' },
+  { value: 'water_rescue', label: 'Boat & Water Rescue' },
+  { value: 'food_water', label: 'Food & Water' },
+  { value: 'shelter', label: 'Shelter' },
+]
 const urgencyLevels = ['CRITICAL', 'HIGH', 'MEDIUM']
 
 export default function SosForm() {
-  const [category, setCategory] = useState('Medical')
+  const [category, setCategory] = useState('medical')
   const [urgency, setUrgency] = useState('CRITICAL')
   const [description, setDescription] = useState('')
   const [location, setLocation] = useState({ lat: 12.832, lng: 80.141 })
@@ -52,6 +57,10 @@ export default function SosForm() {
 
     try {
       const result = await createIncident(formData)
+      if (result?.error) {
+        setMessage({ type: 'error', text: result.error })
+        return
+      }
       setMessage({ type: 'success', text: `SOS report submitted. Reference: ${result.id}` })
       setDescription('')
     } catch (error) {
@@ -78,7 +87,7 @@ export default function SosForm() {
         <label className="space-y-2 text-sm font-semibold">
           Emergency category
           <select className={inputClass} value={category} onChange={(event) => setCategory(event.target.value)}>
-            {categories.map((option) => <option key={option}>{option}</option>)}
+            {categories.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
         </label>
 

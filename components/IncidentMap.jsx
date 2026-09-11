@@ -11,13 +11,23 @@ const TileLayer = dynamic(() => import('react-leaflet').then((module) => module.
 const Marker = dynamic(() => import('react-leaflet').then((module) => module.Marker), { ssr: false })
 const Popup = dynamic(() => import('react-leaflet').then((module) => module.Popup), { ssr: false })
 
-const incidentIcon = L.divIcon({
-  className: 'incident-map-marker',
-  html: '<span style="display:block;width:18px;height:18px;border:3px solid white;border-radius:50%;background:#dc2626;box-shadow:0 2px 8px rgba(0,0,0,.45)"></span>',
-  iconSize: [18, 18],
-  iconAnchor: [9, 9],
-  popupAnchor: [0, -9],
-})
+const incidentStatusColors = {
+  UNASSIGNED: '#dc2626',
+  ASSIGNED: '#16a34a',
+  RESOLVED: '#2563eb',
+}
+
+function createIncidentIcon(status) {
+  const color = incidentStatusColors[String(status ?? 'UNASSIGNED').toUpperCase()] ?? incidentStatusColors.UNASSIGNED
+
+  return L.divIcon({
+    className: 'incident-map-marker',
+    html: `<span style="display:block;width:18px;height:18px;border:3px solid white;border-radius:50%;background:${color};box-shadow:0 2px 8px rgba(0,0,0,.45)"></span>`,
+    iconSize: [18, 18],
+    iconAnchor: [9, 9],
+    popupAnchor: [0, -9],
+  })
+}
 
 const responderIcon = L.divIcon({
   className: 'responder-map-marker',
@@ -65,7 +75,7 @@ function IncidentMap({ incidents = [], responders = [] }) {
         />
         <IncidentBounds incidents={incidents} />
         {validIncidents.map((incident) => (
-          <Marker key={incident.id} position={[Number(incident.lat), Number(incident.lng)]} icon={incidentIcon}>
+          <Marker key={incident.id} position={[Number(incident.lat), Number(incident.lng)]} icon={createIncidentIcon(incident.status)}>
             <Popup>
               <div className="space-y-1 text-sm">
                   <p><strong>Request:</strong> {incident.title || incident.fullName || 'Emergency Request'}</p>
@@ -73,6 +83,10 @@ function IncidentMap({ incidents = [], responders = [] }) {
                   <p><strong>Phone:</strong> {incident.phone || incident.contactPhone || 'No phone provided'}</p>
                   <p><strong>Category:</strong> {incident.category || 'General'}</p>
                 <p><strong>Urgency:</strong> {incident.urgency}</p>
+                <p><strong>Status:</strong> {incident.status || 'UNASSIGNED'}</p>
+                {(incident.status === 'ASSIGNED' || incident.status === 'RESOLVED') && (
+                  <p><strong>Responder:</strong> {incident.assignedResponderName || incident.assignedResponderId || 'Unknown'}</p>
+                )}
                 <p><strong>Description:</strong> {incident.description}</p>
               </div>
             </Popup>

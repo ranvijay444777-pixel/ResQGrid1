@@ -11,14 +11,14 @@ const responders = [
   {
     id: "RESP-BRAVO-FIRE",
     name: "Bravo Fire Squad",
-    type: "flood and shelter",
+    type: "water_rescue",
     lat: 12.84,
     lng: 80.138,
   },
   {
     id: "RESP-CHARLIE-BOAT",
     name: "Charlie Rescue Boat",
-    type: "food and water",
+    type: "food_water",
     lat: 12.828,
     lng: 80.15,
   },

@@ -115,7 +115,7 @@ export async function syncResponderToNeo4j(responder) {
 export async function syncSOSSubmissionToNeo4j(sosData) {
   const document = toPlainObject(sosData)
   const { latitude, longitude } = getCoordinates(document, "incident.location")
-  const emergencyType = String(document.category ?? document.emergencyType ?? "GENERAL")
+  const emergencyType = String(document.category ?? document.emergencyType ?? "medical")
   const incidentId = toId(document._id ?? document.incidentId ?? document.id, "incident.id")
   const victimId = toId(
     document.victimId ?? document.userId ?? document.user?._id ?? incidentId,
@@ -150,7 +150,7 @@ export async function syncSOSSubmissionToNeo4j(sosData) {
       address: String(document.address ?? ""),
       emergencyType,
       description: String(document.description ?? ""),
-      status: String(document.status ?? "PENDING").toUpperCase(),
+      status: String(document.status ?? "UNASSIGNED").toUpperCase(),
       urgency: toUrgency(document.urgency),
       createdAt: toTimestamp(document.createdAt),
       submittedAt: toTimestamp(document.submittedAt ?? document.createdAt),

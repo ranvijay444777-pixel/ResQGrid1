@@ -18,16 +18,25 @@ const UserSchema = new mongoose.Schema(
     },
     type: {
         type: String,
-      enum: ["medical", "food and water", "flood and shelter"],
+      enum: ["medical", "water_rescue", "food_water", "shelter"],
       default: "medical",
     },
-    teamType: { type: String, default: "General" },
+    teamType: {
+      type: String,
+      enum: ["medical", "water_rescue", "food_water", "shelter"],
+      default: "medical",
+    },
     capabilities: { type: [String], default: [] },
     responderRole: { type: String, default: "Responder" },
     organization: { type: String, default: "" },
     status: {
       type: String,
       enum: ["AVAILABLE", "DISPATCHED", "OFFLINE", "DELAYED"],
+      default: "AVAILABLE",
+    },
+    availability: {
+      type: String,
+      enum: ["AVAILABLE", "DISPATCHED", "OFFLINE"],
       default: "AVAILABLE",
     },
     lastPingTimestamp: { type: Number, default: null },
@@ -48,5 +57,7 @@ const UserSchema = new mongoose.Schema(
   },
   { timestamps: true }
 )
+
+UserSchema.index({ location: "2dsphere" })
 
 export default mongoose.models.User || mongoose.model("User", UserSchema)

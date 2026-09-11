@@ -38,22 +38,25 @@ const markerColors = {
     SHELTER: '#3B82F6',
 }
 
+const statusMarkerColors = {
+    UNASSIGNED: '#EF4444',
+    ASSIGNED: '#10B981',
+    RESOLVED: '#3B82F6',
+}
+
 function createCustomIcon(urgency, status) {
     const normalizedStatus = String(status ?? '').toUpperCase()
     const normalizedUrgency = String(urgency ?? '').toUpperCase()
-    const isAccepted = normalizedStatus === 'ACCEPTED' || normalizedStatus === 'IN_PROGRESS'
-    const isShelter = normalizedStatus === 'COMPLETED' || normalizedStatus === 'SHELTER' || normalizedUrgency === 'SHELTER'
-    const color = isAccepted
-        ? markerColors.IN_PROGRESS
-        : isShelter
-            ? markerColors.COMPLETED
-            : markerColors[normalizedUrgency] ?? markerColors.MEDIUM
-    const haloClass = isAccepted
+    const color = statusMarkerColors[normalizedStatus]
+        ?? (normalizedStatus === 'ACCEPTED' || normalizedStatus === 'IN_PROGRESS'
+            ? statusMarkerColors.ASSIGNED
+            : normalizedStatus === 'COMPLETED' || normalizedStatus === 'SHELTER'
+                ? statusMarkerColors.RESOLVED
+                : markerColors[normalizedUrgency] ?? statusMarkerColors.UNASSIGNED)
+    const haloClass = normalizedStatus === 'ASSIGNED' || normalizedStatus === 'ACCEPTED' || normalizedStatus === 'IN_PROGRESS'
         ? 'map-pin-halo-accepted'
-        : isShelter
+        : normalizedStatus === 'RESOLVED' || normalizedStatus === 'COMPLETED' || normalizedStatus === 'SHELTER'
             ? 'map-pin-halo-shelter'
-            : normalizedUrgency === 'CRITICAL'
-            ? 'map-pin-halo-critical'
             : 'map-pin-halo-priority'
 
     return L.divIcon({
@@ -150,6 +153,12 @@ function RequestPopup({ request, onAcceptTask }) {
             <p className="border-t border-slate-700 pt-2 text-xs leading-relaxed text-slate-400">
                 {request.description}
             </p>
+            <p className="text-xs font-semibold" style={{ color: statusMarkerColors[String(request.status ?? 'UNASSIGNED').toUpperCase()] ?? '#94a3b8' }}>
+                Status: {request.status || 'UNASSIGNED'}
+            </p>
+            {(request.status === 'ASSIGNED' || request.status === 'RESOLVED') && request.assignedResponderName && (
+                <p className="text-xs text-slate-400">Responder: {request.assignedResponderName} ({request.assignedResponderId})</p>
+            )}
             {(request.status === 'UNASSIGNED' || request.status === 'PENDING') && (
                 <button
                     type="button"
@@ -264,8 +273,11 @@ RequestPopup.propTypes = {
         urgency: PropTypes.string,
         status: PropTypes.string,
         description: PropTypes.string,
+            assignedResponderId: PropTypes.string,
+            assignedResponderName: PropTypes.string,
     }).isRequired,
     onAcceptTask: PropTypes.func.isRequired,
+        onSelectRequest: PropTypes.func.isRequired,
 }
 
 ResponderPopup.propTypes = {
@@ -278,7 +290,7 @@ ResponderPopup.propTypes = {
     }).isRequired,
 }
 
-function MapView({ requests = [], responders = [], selectedRequestId, onAcceptTask, camps = [] }) {
+function MapView({ requests = [], responders = [], selectedRequestId, onAcceptTask, onSelectRequest, camps = [] }) {
     const markerRefs = useRef({})
     const [activeLegendKeys, setActiveLegendKeys] = useState(() => new Set(legendItems.map((item) => item.key)))
     const [isLegendExpanded, setIsLegendExpanded] = useState(true)
@@ -333,6 +345,7 @@ function MapView({ requests = [], responders = [], selectedRequestId, onAcceptTa
                             key={request.id}
                             position={[lat, lng]}
                             icon={createRequestIcon(request.urgency, request.status)}
+                            eventHandlers={{ click: () => onSelectRequest(request.id) }}
                             ref={(marker) => {
                                 if (marker) markerRefs.current[request.id] = marker
                                 else delete markerRefs.current[request.id]
@@ -400,7 +413,7 @@ function MapView({ requests = [], responders = [], selectedRequestId, onAcceptTa
 
 function getLegendKey(urgency, status) {
     const normalizedStatus = String(status ?? '').toUpperCase()
-    if (normalizedStatus === 'ACCEPTED' || normalizedStatus === 'IN_PROGRESS') return 'accepted'
+    if (normalizedStatus === 'ASSIGNED' || normalizedStatus === 'ACCEPTED' || normalizedStatus === 'IN_PROGRESS') return 'accepted'
     if (normalizedStatus === 'COMPLETED' || normalizedStatus === 'SHELTER') return 'shelter'
     const normalizedUrgency = String(urgency ?? '').toLowerCase()
     return ['critical', 'high', 'medium'].includes(normalizedUrgency) ? normalizedUrgency : 'high'

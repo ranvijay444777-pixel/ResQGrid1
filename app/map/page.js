@@ -8,17 +8,10 @@ import { getResponders as getMongoResponders } from '@/app/actions/userActions'
 const MapView = dynamic(() => import('@/components/MapView.js'), { ssr: false })
 
 const categories = [
-	'Medical Supplies',
-	'Medical',
-	'Flood Evacuation',
-	'Boat Rescue',
-	'Food & Water',
-	'Power Outage',
-	'Shelter Request',
-	'Shelter',
-	'Structural Damage',
-	'Fire',
-	'General Emergency',
+	{ value: 'medical', label: 'Medical' },
+	{ value: 'water_rescue', label: 'Boat & Water Rescue' },
+	{ value: 'food_water', label: 'Food & Water' },
+	{ value: 'shelter', label: 'Shelter' },
 ]
 const urgencyStyles = {
 	CRITICAL: 'border-red-500/30 bg-red-500/10 text-red-400',
@@ -26,8 +19,10 @@ const urgencyStyles = {
 	MEDIUM: 'border-yellow-500/30 bg-yellow-500/10 text-yellow-400',
 }
 const statusStyles = {
-	PENDING: 'border-slate-700 bg-slate-800 text-slate-400',
-	UNASSIGNED: 'border-slate-700 bg-slate-800 text-slate-400',
+	UNASSIGNED: 'border-red-500/30 bg-red-500/10 text-red-400',
+	ASSIGNED: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400',
+	RESOLVED: 'border-sky-500/30 bg-sky-500/10 text-sky-400',
+	PENDING: 'border-red-500/30 bg-red-500/10 text-red-400',
 	ACCEPTED: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400',
 	IN_PROGRESS: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400',
 	COMPLETED: 'border-sky-500/30 bg-sky-500/10 text-sky-400',
@@ -39,7 +34,7 @@ function ResponderMap() {
 	const [camps] = useState([])
 	const [selectedRequestId, setSelectedRequestId] = useState(null)
 	const [searchQuery, setSearchQuery] = useState('')
-	const [selectedCategories, setSelectedCategories] = useState(categories)
+	const [selectedCategories, setSelectedCategories] = useState(categories.map((category) => category.value))
 
 	useEffect(() => {
 		let isCurrent = true
@@ -63,7 +58,7 @@ function ResponderMap() {
 
 	const handleAcceptTask = (id) => {
 		setRequests((currentRequests) => currentRequests.map((request) => (
-			request.id === id ? { ...request, status: 'IN_PROGRESS' } : request
+			request.id === id ? { ...request, status: 'ASSIGNED' } : request
 		)))
 	}
 
@@ -76,9 +71,9 @@ function ResponderMap() {
 	}
 
 	const visibleRequests = requests.filter((request) => {
-		const category = request.category || 'General Emergency'
+		const category = request.category || 'medical'
 		const searchText = `${request.id || ''} ${category} ${request.requesterName || request.fullName || ''} ${request.phone || ''} ${request.description || ''}`.toLowerCase()
-		const selectedCategory = selectedCategories.some((selectedCategoryName) => selectedCategoryName.toLowerCase() === category.toLowerCase())
+		const selectedCategory = selectedCategories.includes(category.toLowerCase())
 		return searchText.includes(searchQuery.toLowerCase().trim()) && selectedCategory
 	})
 
@@ -92,13 +87,13 @@ function ResponderMap() {
 				<p className="mt-1 text-xs text-slate-500">{visibleRequests.length} of {requests.length} requests shown</p>
 				<div className="mt-5 space-y-1">
 					{categories.map((category) => {
-						const checked = selectedCategories.includes(category)
-							const count = requests.filter((request) => (request.category || 'General Emergency') === category).length
+						const checked = selectedCategories.includes(category.value)
+							const count = requests.filter((request) => (request.category || 'medical').toLowerCase() === category.value).length
 						return (
-							<label key={category} className="flex cursor-pointer items-center justify-between rounded-md px-2 py-2 text-xs text-slate-300 hover:bg-slate-800">
+							<label key={category.value} className="flex cursor-pointer items-center justify-between rounded-md px-2 py-2 text-xs text-slate-300 hover:bg-slate-800">
 								<span className="flex items-center gap-2">
-									<input type="checkbox" className="h-3.5 w-3.5 accent-red-500" checked={checked} onChange={() => toggleCategory(category)} />
-									{category}
+									<input type="checkbox" className="h-3.5 w-3.5 accent-red-500" checked={checked} onChange={() => toggleCategory(category.value)} />
+									{category.label}
 								</span>
 								<span className="text-slate-500">{count}</span>
 							</label>
@@ -113,7 +108,7 @@ function ResponderMap() {
 
 			<section className="min-h-[32rem] min-w-0 bg-slate-950 p-3">
 				<div className="h-full min-h-[32rem] overflow-hidden border border-slate-800 bg-slate-900">
-					<MapView camps={camps} onAcceptTask={handleAcceptTask} requests={visibleRequests} responders={responders} selectedRequestId={selectedRequestId} />
+								<MapView camps={camps} onAcceptTask={handleAcceptTask} onSelectRequest={setSelectedRequestId} requests={visibleRequests} responders={responders} selectedRequestId={selectedRequestId} />
 				</div>
 			</section>
 
@@ -133,14 +128,17 @@ function ResponderMap() {
 						return (
 							<article key={request.id} className={`cursor-pointer space-y-3 rounded-md border p-4 transition-colors ${isSelected ? 'border-red-500 bg-slate-800' : 'border-slate-800 bg-slate-950/40 hover:border-slate-700 hover:bg-slate-900'}`} onClick={() => setSelectedRequestId(request.id)} role="button" tabIndex={0} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') setSelectedRequestId(request.id) }}>
 								<div className="flex items-start justify-between gap-2">
-									<div><p className="font-semibold text-slate-100">{request.id || 'Unknown request'}</p><p className="mt-1 text-xs text-slate-500">{request.category || 'General Emergency'}</p></div>
-									<span className={`rounded-full border px-2 py-1 text-[10px] font-semibold ${statusStyles[request.status || 'PENDING'] ?? urgencyStyles[request.urgency || 'HIGH']}`}>
-										{(request.status || 'PENDING') === 'PENDING' ? (request.urgency || 'HIGH') : (request.status || 'PENDING').replace('_', ' ')}
+									<div><p className="font-semibold text-slate-100">{request.id || 'Unknown request'}</p><p className="mt-1 text-xs text-slate-500">{request.category || 'medical'}</p></div>
+											<span className={`rounded-full border px-2 py-1 text-[10px] font-semibold ${statusStyles[request.status || 'UNASSIGNED']}`}>
+												{(request.status || 'UNASSIGNED').replace('_', ' ')}
 									</span>
 								</div>
-								<div className="space-y-1 text-xs"><p className="text-slate-300">{request.requesterName || 'Anonymous requester'}</p><p className="text-slate-500">{request.phone || 'No phone number provided'}</p></div>
+										<div className="space-y-1 text-xs"><p className="text-slate-300">{request.requesterName || request.fullName || 'Anonymous requester'}</p><p className="text-slate-500">{request.phone || 'No phone number provided'}</p></div>
+										{(request.status === 'ASSIGNED' || request.status === 'RESOLVED') && (
+											<p className="text-xs font-medium text-slate-400">Responder: {request.assignedResponderName || request.assignedResponderId || 'Unknown'}</p>
+										)}
 								<p className="text-xs leading-relaxed text-slate-400">{request.description || ''}</p>
-								{(request.status || 'PENDING') === 'PENDING' || (request.status || 'PENDING') === 'UNASSIGNED' ? <button type="button" className="w-full rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-400 hover:bg-red-500/20" onClick={(event) => { event.stopPropagation(); setSelectedRequestId(request.id); handleAcceptTask(request.id) }}>Accept Task</button> : <p className={`flex items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-xs font-semibold ${(request.status || 'PENDING') === 'COMPLETED' ? 'border-sky-500/20 bg-sky-500/10 text-sky-400' : 'border-emerald-500/20 bg-emerald-500/10 text-emerald-400'}`}><Check size={14} />{(request.status || 'PENDING') === 'COMPLETED' ? 'Completed' : 'Task in progress'}</p>}
+								{(request.status || 'UNASSIGNED') === 'UNASSIGNED' ? <button type="button" className="w-full rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-400 hover:bg-red-500/20" onClick={(event) => { event.stopPropagation(); setSelectedRequestId(request.id); handleAcceptTask(request.id) }}>Accept Task</button> : <p className={`flex items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-xs font-semibold ${(request.status || 'UNASSIGNED') === 'RESOLVED' ? 'border-sky-500/20 bg-sky-500/10 text-sky-400' : 'border-emerald-500/20 bg-emerald-500/10 text-emerald-400'}`}><Check size={14} />{(request.status || 'UNASSIGNED') === 'RESOLVED' ? 'Resolved' : 'Task assigned'}</p>}
 							</article>
 						)
 					})}

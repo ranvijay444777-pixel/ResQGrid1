@@ -7,13 +7,22 @@ const IncidentSchema = new mongoose.Schema(
     victimId: { type: String, default: null },
     medicalNotes: { type: String, default: "" },
     address: { type: String, default: "" },
-    category: { type: String, required: true },
+    category: {
+      type: String,
+      enum: ["medical", "water_rescue", "food_water", "shelter"],
+      required: true,
+    },
+    assignedResponder: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
     urgency: { type: String, required: true },
     description: { type: String, required: true },
     status: {
       type: String,
-      enum: ["PENDING", "CLUBBED", "ASSIGNED", "RESOLVED"],
-      default: "PENDING",
+      enum: ["UNASSIGNED", "PENDING", "ASSIGNED", "EN_ROUTE", "ON_SCENE", "RESOLVED", "CANCELLED"],
+      default: "UNASSIGNED",
     },
     location: {
       type: {
@@ -31,5 +40,7 @@ const IncidentSchema = new mongoose.Schema(
   },
   { timestamps: true },
 )
+
+IncidentSchema.index({ location: "2dsphere" })
 
 export default mongoose.models.Incident || mongoose.model("Incident", IncidentSchema)

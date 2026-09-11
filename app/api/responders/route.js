@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { dbConnect } from "@/lib/dbConnect";
+import { runCypher } from "@/lib/neo4j";
 import User from "@/models/User";
 import bcrypt from "bcryptjs";
 
@@ -9,12 +10,14 @@ export async function POST(req) {
 
     const body = await req.json();
     const { name, email, password, type, location } = body;
+    const responderType = ["medical", "water_rescue", "food_water", "shelter"].includes(type)
+      ? type
+      : null;
 
-    // Responder locations are stored as [latitude, longitude].
-    const lat = Number(location?.coordinates?.[0]);
-    const lng = Number(location?.coordinates?.[1]);
+    const lng = Number(location?.coordinates?.[0]);
+    const lat = Number(location?.coordinates?.[1]);
 
-    if (!name || !email || !password || isNaN(lat) || isNaN(lng)) {
+    if (!name || !email || !password || !responderType || isNaN(lat) || isNaN(lng)) {
       return NextResponse.json(
         { error: "Missing required responder fields or coordinates." },
         { status: 400 }
@@ -40,17 +43,39 @@ export async function POST(req) {
       email: email.toLowerCase(),
       password: hashedPassword,
       role: "responder",
-      type,
-      teamType: type,
+      type: responderType,
+      teamType: responderType,
       lat,
       lng,
       location: {
         type: "Point",
-        coordinates: [lat, lng],
+        coordinates: [lng, lat],
         lat,
         lng,
       },
     });
+
+    try {
+      await runCypher(
+        `
+          MERGE (r:Responder {id: $userId})
+          SET r.name = $name,
+              r.teamType = $teamType,
+              r.availability = 'AVAILABLE',
+              r.latitude = toFloat($lat),
+              r.longitude = toFloat($lng)
+        `,
+        {
+          userId: newResponder._id.toString(),
+          name,
+          teamType: responderType,
+          lat,
+          lng,
+        },
+      );
+    } catch (neo4jError) {
+      console.error("[responders] Neo4j sync skipped:", neo4jError);
+    }
 
     return NextResponse.json(
       { success: true, responder: newResponder },

@@ -4,13 +4,18 @@ import PropTypes from 'prop-types'
 import { MapPin } from 'lucide-react'
 import { createIncident } from '@/app/actions/incidentActions'
 
-const categories = ['Medical Supplies', 'Boat Rescue', 'Food & Water', 'Shelter']
+const categories = [
+	{ value: 'medical', label: 'Medical' },
+	{ value: 'water_rescue', label: 'Boat & Water Rescue' },
+	{ value: 'food_water', label: 'Food & Water' },
+	{ value: 'shelter', label: 'Shelter' },
+]
 const urgencyLevels = ['CRITICAL', 'HIGH', 'MEDIUM']
 
 function SOSForm({ onSubmitSuccess = () => {} }) {
 	const [fullName, setFullName] = useState('')
 	const [phone, setPhone] = useState('')
-	const [category, setCategory] = useState('Medical Supplies')
+	const [category, setCategory] = useState('medical')
 	const [urgency, setUrgency] = useState('HIGH')
 	const [description, setDescription] = useState('')
 	const [location, setLocation] = useState({ lat: null, lng: null })
@@ -82,10 +87,14 @@ function SOSForm({ onSubmitSuccess = () => {} }) {
 			console.log('[SOSForm] Submitting payload:', formData)
 			const result = await createIncident(formData)
 			console.log('[SOSForm] Server Action Result:', result)
+			if (result?.error) {
+				setLocationMessage(result.error)
+				return
+			}
 
 			setFullName('')
 			setPhone('')
-			setCategory('Medical Supplies')
+			setCategory('medical')
 			setUrgency('HIGH')
 			setDescription('')
 			setLocation({ lat: null, lng: null })
@@ -143,7 +152,7 @@ function SOSForm({ onSubmitSuccess = () => {} }) {
 				<label className="space-y-2 text-sm font-medium">
 					Emergency Category
 					<select className={inputClass} value={category} onChange={(event) => setCategory(event.target.value)}>
-						{categories.map((option) => <option key={option}>{option}</option>)}
+						{categories.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
 					</select>
 				</label>
 

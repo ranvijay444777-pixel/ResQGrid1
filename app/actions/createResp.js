@@ -24,7 +24,7 @@ export async function createResponder(formData) {
   if (session.user.role !== "root") throw new Error("Forbidden")
 
   const teamName = formData.get("teamName") || formData.get("name")
-  const teamType = formData.get("teamType") || "General"
+  const teamType = formData.get("teamType") || formData.get("type") || "medical"
   const email = formData.get("email") || formData.get("teamEmail")
   const password = formData.get("password")
   const lat = parseFloat(formData.get("latitude") || formData.get("lat"))
@@ -43,7 +43,7 @@ export async function createResponder(formData) {
   const username = teamName
   const fullName = teamName
   const phone = "N/A"
-  const responderType = ["medical", "food and water", "flood and shelter"].includes(teamType)
+  const responderType = ["medical", "water_rescue", "food_water", "shelter"].includes(teamType)
     ? teamType
     : "medical"
   const responder = await User.create({
@@ -55,10 +55,15 @@ export async function createResponder(formData) {
     phone,
     role: "responder",
     type: responderType,
-    teamType,
+    teamType: responderType,
     lat,
     lng,
-    location: { lat, lng },
+    location: {
+      type: "Point",
+      coordinates: [lng, lat],
+      lat,
+      lng,
+    },
   })
 
   await runNeo4j(
@@ -75,7 +80,7 @@ export async function createResponder(formData) {
     {
       id: responder._id.toString(),
       username,
-      teamType,
+      teamType: responderType,
       lat,
       lng,
     },

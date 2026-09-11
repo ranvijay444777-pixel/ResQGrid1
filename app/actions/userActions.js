@@ -7,7 +7,7 @@ export async function getResponders() {
   await dbConnect()
 
   const responders = await User.find({ role: "responder" })
-    .select("username fullName name phone type teamType status lat lng location")
+    .select("username fullName name phone type teamType status availability lat lng location")
     .lean()
 
   return responders.map((responder) => {
@@ -23,6 +23,7 @@ export async function getResponders() {
       type: responder.type || responder.teamType || "Responder",
       teamType: responder.teamType || responder.type || "Responder",
       status: responder.status || "AVAILABLE",
+      availability: responder.availability || "AVAILABLE",
       lat,
       lng,
       location: {
