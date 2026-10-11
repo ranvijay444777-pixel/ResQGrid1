@@ -1,9 +1,23 @@
 "use server"
 
+import { auth } from "@/auth"
 import { dbConnect } from "@/lib/db"
 import Incident from "@/models/Incident"
+import User from "@/models/User"
 import { runCypher } from "@/lib/neo4j"
+import { acceptIncidentForResponder } from "@/utils/dispatch"
 import { syncSOSSubmissionToNeo4j } from "@/utils/neo4jSync"
+
+const URGENCY_LABELS = {
+  1: "LOW",
+  3: "MEDIUM",
+  4: "HIGH",
+  5: "CRITICAL",
+}
+
+function normalizeUrgency(value) {
+  return URGENCY_LABELS[Number(value)] || String(value || "HIGH").toUpperCase()
+}
 
 export async function createIncident(formData) {
   const fullName = formData.get("fullName") || "Anonymous"
@@ -53,21 +67,40 @@ export async function createIncident(formData) {
 }
 
 export async function getIncidents() {
-  const incidents = await runCypher(`
-    MATCH (victim:Victim)-[:SUBMITTED_SOS]->(incident:Incident)
-    RETURN incident.id AS id,
-      victim.id AS victimId,
-      victim.fullName AS fullName,
-      victim.phone AS phone,
-      incident.emergencyType AS category,
-      incident.urgency AS urgency,
-      incident.status AS status,
-      incident.address AS address,
-      incident.description AS description,
-      incident.location.latitude AS lat,
-      incident.location.longitude AS lng
-    ORDER BY incident.urgency DESC
-  `)
+  const session = await auth()
+  if (!session?.user) throw new Error("Unauthorized")
+
+  let incidents
+  try {
+    incidents = await runCypher(`
+      MATCH (incident:Incident)
+      OPTIONAL MATCH (victim:Victim)-[:SUBMITTED_SOS]->(incident)
+      WITH incident, head(collect(victim)) AS victim
+      OPTIONAL MATCH (assignedResponder:Responder)-[:ASSIGNED_TO]->(incident)
+      WITH incident, victim, head(collect(assignedResponder)) AS assignedResponder
+      RETURN incident.id AS id,
+        victim.id AS victimId,
+        victim.fullName AS fullName,
+        victim.phone AS phone,
+        assignedResponder.id AS assignedResponderId,
+        assignedResponder.fullName AS assignedResponderName,
+        incident.emergencyType AS category,
+        incident.urgency AS urgency,
+        incident.status AS status,
+        CASE
+          WHEN toUpper(coalesce(incident.status, 'PENDING')) IN ['PENDING', 'UNASSIGNED', 'CLUBBED', 'ASSIGNED', 'IN_PROGRESS'] THEN true
+          ELSE false
+        END AS isActiveIncident,
+        incident.address AS address,
+        incident.description AS description,
+        incident.location.latitude AS lat,
+        incident.location.longitude AS lng
+      ORDER BY incident.urgency DESC
+    `)
+  } catch (error) {
+    console.error("[getIncidents] Neo4j query failed:", error)
+    throw new Error("Unable to load incident data.")
+  }
 
   return incidents.map((doc) => ({
     ...doc,
@@ -78,10 +111,50 @@ export async function getIncidents() {
     lng: Number(doc.lng),
     location: { lat: Number(doc.lat), lng: Number(doc.lng) },
     status: doc.status || "PENDING",
+    isActiveIncident: doc.isActiveIncident === true,
     category: doc.category || "General Emergency",
-    urgency: doc.urgency || "HIGH",
+    urgency: normalizeUrgency(doc.urgency),
     description: doc.description || "",
   }))
+}
+
+export async function acceptIncident(incidentId) {
+  const session = await auth()
+  if (!session?.user) return { error: "Please sign in before accepting a task." }
+  if (session.user.role !== "responder") return { error: "Only responders can accept tasks." }
+
+  const normalizedIncidentId = typeof incidentId === "string" ? incidentId.trim() : ""
+  if (!/^[a-f\d]{24}$/i.test(normalizedIncidentId)) {
+    return { error: "Invalid incident ID." }
+  }
+  if (!session.user.email) return { error: "Unable to verify the signed-in responder." }
+
+  try {
+    await dbConnect()
+    const responder = await User.findOne({
+      email: session.user.email,
+      role: "responder",
+    }).select("_id name fullName email").lean()
+
+    if (!responder) return { error: "Responder account not found." }
+
+    const result = await acceptIncidentForResponder({
+      incidentId: normalizedIncidentId,
+      responderId: responder._id.toString(),
+      responderName: responder.fullName || responder.name || "Responder",
+      responderEmail: responder.email,
+    })
+
+    if (result.success) return { success: true, assignment: result }
+    if (result.reason === "INCIDENT_NOT_FOUND") return { error: "Incident not found." }
+    if (result.reason === "INVALID_INCIDENT_STATUS") {
+      return { error: `This task cannot be accepted from its current status (${result.status || "unknown"}).` }
+    }
+    return { error: "Another responder accepted this task first. Refresh the map and try another task." }
+  } catch (error) {
+    console.error("[acceptIncident] Assignment failed:", error.name, error.code || "")
+    return { error: "Unable to accept this task right now. Please try again." }
+  }
 }
 
 export async function getResponders() {

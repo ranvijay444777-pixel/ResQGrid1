@@ -24,12 +24,14 @@ L.Icon.Default.mergeOptions({
 })
 
 const urgencyStyles = {
-    CRITICAL: 'bg-red-500/20 text-red-300 ring-red-500/30',
+    LOW: 'bg-sky-500/20 text-sky-300 ring-sky-500/30',
+    CRITICAL: 'bg-red-100/20 text-red-100 ring-red-200/10',
     HIGH: 'bg-orange-500/20 text-orange-300 ring-orange-500/30',
     MEDIUM: 'bg-yellow-500/20 text-yellow-300 ring-yellow-500/30',
 }
 
 const markerColors = {
+    LOW: '#3B82F6',
     CRITICAL: '#EF4444',
     HIGH: '#F97316',
     MEDIUM: '#EAB308',
@@ -38,7 +40,18 @@ const markerColors = {
     SHELTER: '#3B82F6',
 }
 
-function createCustomIcon(urgency, status) {
+function getCoordinateKey(lat, lng) {
+    if (lat === null || lat === undefined || lat === '' || lng === null || lng === undefined || lng === '') {
+        return null
+    }
+    const latitude = Number(lat)
+    const longitude = Number(lng)
+    return Number.isFinite(latitude) && Number.isFinite(longitude)
+        ? `${latitude},${longitude}`
+        : null
+}
+
+function createCustomIcon(urgency, status, activeIncident = false) {
     const normalizedStatus = String(status ?? '').toUpperCase()
     const normalizedUrgency = String(urgency ?? '').toUpperCase()
     const isAccepted = normalizedStatus === 'ACCEPTED' || normalizedStatus === 'IN_PROGRESS'
@@ -56,15 +69,19 @@ function createCustomIcon(urgency, status) {
             ? 'map-pin-halo-critical'
             : 'map-pin-halo-priority'
 
+    const activeIndicator = activeIncident
+        ? '<span class="active-incident-indicator" role="img" aria-label="Active incident location"></span>'
+        : ''
+
     return L.divIcon({
         className: 'custom-map-pin',
-        html: `<div class="map-pin-wrapper"><span class="map-pin-halo ${haloClass}"></span><svg xmlns="http://www.w3.org/2000/svg" width="38" height="48" viewBox="0 0 38 48" aria-hidden="true">
+        html: `<div class="map-pin-wrapper">${activeIndicator}<span class="map-pin-halo ${haloClass}"></span><svg xmlns="http://www.w3.org/2000/svg" width="34" height="43" viewBox="0 0 38 48" aria-hidden="true">
             <path d="M19 1C9.06 1 1 9.06 1 19c0 13.5 18 27 18 27s18-13.5 18-27C37 9.06 28.94 1 19 1Z" fill="${color}" stroke="#fff" stroke-width="2"/>
             <circle cx="19" cy="19" r="6" fill="#0f172a" stroke="#fff" stroke-width="2"/>
         </svg></div>`,
-        iconSize: [38, 48],
-        iconAnchor: [19, 46],
-        popupAnchor: [0, -46],
+        iconSize: [34, 43],
+        iconAnchor: [17, 41],
+        popupAnchor: [0, -41],
     })
 }
 
@@ -77,33 +94,39 @@ function getUrgencyColor(urgency) {
     }[String(urgency ?? '').toUpperCase()] ?? '#3b82f6'
 }
 
-function createRequestIcon(urgency, status) {
+function createRequestIcon(urgency, status, activeIncident = false) {
     const normalizedStatus = String(status ?? '').toUpperCase()
     const shouldPulse = normalizedStatus === 'PENDING' || normalizedStatus === 'UNASSIGNED' || normalizedStatus === ''
     const waveColor = getUrgencyColor(urgency)
     const waves = shouldPulse
-        ? `<span class="pulse-wave" style="width:32px;height:32px;left:3px;top:7px;background-color:${waveColor};opacity:0.35"></span><span class="pulse-wave" style="width:32px;height:32px;left:3px;top:7px;background-color:${waveColor};opacity:0.35;animation-delay:1s"></span>`
+        ? `<span class="pulse-wave" style="width:28px;height:28px;left:3px;top:7px;background-color:${waveColor};opacity:0.35"></span><span class="pulse-wave" style="width:28px;height:28px;left:3px;top:7px;background-color:${waveColor};opacity:0.35;animation-delay:1s"></span>`
         : ''
-
     return L.divIcon({
         className: 'custom-map-pin',
-        html: `<div class="map-pin-wrapper" style="position:relative;width:38px;height:48px">${waves}<span style="position:relative;z-index:1">${createCustomIcon(urgency, status).options.html.match(/<svg[\s\S]*<\/svg>/)?.[0] ?? ''}</span></div>`,
-        iconSize: [38, 48],
-        iconAnchor: [19, 46],
-        popupAnchor: [0, -46],
+        html: `<div class="map-pin-wrapper" style="position:relative;width:34px;height:43px">${activeIncident ? '<span class="active-incident-indicator" role="img" aria-label="Active incident location"></span>' : ''}${waves}<span style="position:relative;z-index:1">${createCustomIcon(urgency, status).options.html.match(/<svg[\s\S]*<\/svg>/)?.[0] ?? ''}</span></div>`,
+        iconSize: [34, 43],
+        iconAnchor: [17, 41],
+        popupAnchor: [0, -41],
     })
 }
 
 // Fixed: Added 'bg-transparent border-0' to clear default Leaflet box styles and fixed popup anchor
-const responderIcon = L.divIcon({
-    className: 'responder-black-pin bg-transparent border-0',
-    html: `<div style="background-color: #020617; border: 2px solid #38bdf8; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 10px rgba(0,0,0,0.8);"><div style="width: 8px; height: 8px; background-color: #38bdf8; border-radius: 50%;"></div></div>`,
-    iconSize: [28, 28],
-    iconAnchor: [14, 14],
-    popupAnchor: [0, -14],
-})
+function createResponderIcon(activeIncident = false) {
+    const activeIndicator = activeIncident
+        ? '<span class="active-incident-indicator" style="--active-incident-left:12.5px;--active-incident-top:12.5px" role="img" aria-label="Active incident location"></span>'
+        : ''
+
+    return L.divIcon({
+        className: 'responder-black-pin bg-transparent border-0',
+        html: `<div style="position:relative;background-color:#020617;border:2px solid #38bdf8;width:25px;height:25px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 0 9px rgba(0,0,0,0.8)">${activeIndicator}<div style="width:7px;height:7px;background-color:#38bdf8;border-radius:50%"></div></div>`,
+        iconSize: [25, 25],
+        iconAnchor: [12.5, 12.5],
+        popupAnchor: [0, -12.5],
+    })
+}
 
 const legendItems = [
+    { key: 'low', symbol: '🔵', label: 'Low Priority', color: markerColors.LOW },
     { key: 'critical', symbol: '🔴', label: 'Critical Priority', color: markerColors.CRITICAL },
     { key: 'high', symbol: '🟠', label: 'High Priority', color: markerColors.HIGH },
     { key: 'medium', symbol: '🟡', label: 'Medium Priority', color: markerColors.MEDIUM },
@@ -111,7 +134,7 @@ const legendItems = [
     { key: 'shelter', symbol: '🔵', label: 'Completed / Shelter Location', color: markerColors.COMPLETED },
 ]
 
-function RequestPopup({ request, onAcceptTask }) {
+function RequestPopup({ request, onAcceptTask, acceptingRequestId }) {
     const urgencyClass = urgencyStyles[request.urgency] ?? 'bg-slate-700 text-slate-300 ring-slate-600'
 
     return (
@@ -138,13 +161,17 @@ function RequestPopup({ request, onAcceptTask }) {
             <p className="border-t border-slate-700 pt-2 text-xs leading-relaxed text-slate-400">
                 {request.description}
             </p>
+            {request.assignedResponderName && (
+                <p className="text-xs font-medium text-emerald-400">Assigned to {request.assignedResponderName}</p>
+            )}
             {(request.status === 'UNASSIGNED' || request.status === 'PENDING') && (
                 <button
                     type="button"
-                    className="w-full rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-400 transition-colors hover:bg-red-500/20"
-                    onClick={() => onAcceptTask(request.id)}
+                    disabled={Boolean(acceptingRequestId)}
+                    className="w-full rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-400 transition-colors hover:bg-red-500/20 disabled:cursor-wait disabled:opacity-60"
+                    onClick={() => { void onAcceptTask(request.id) }}
                 >
-                    Accept Rescue Task
+                    {acceptingRequestId === request.id ? 'Accepting...' : 'Accept Rescue Task'}
                 </button>
             )}
         </div>
@@ -197,11 +224,12 @@ function MapScrollGuard() {
     return null
 }
 
-function MapBounds({ requests, responders }) {
+function MapBounds({ requests, responders, activeIncidentLocations }) {
     const map = useMap()
     const points = [
         ...requests.map((request) => [request.location?.lat ?? request.lat, request.location?.lng ?? request.lng]),
         ...responders.map((responder) => [responder.location?.lat ?? responder.lat, responder.location?.lng ?? responder.lng]),
+        ...activeIncidentLocations.map((incident) => [incident.location?.lat ?? incident.lat, incident.location?.lng ?? incident.lng]),
     ]
     const boundsKey = points.map(([lat, lng]) => `${lat}:${lng}`).join('|')
 
@@ -248,6 +276,7 @@ RequestPopup.propTypes = {
         description: PropTypes.string,
     }).isRequired,
     onAcceptTask: PropTypes.func.isRequired,
+    acceptingRequestId: PropTypes.string,
 }
 
 ResponderPopup.propTypes = {
@@ -260,7 +289,7 @@ ResponderPopup.propTypes = {
     }).isRequired,
 }
 
-function MapView({ requests = [], responders = [], selectedRequestId, onAcceptTask, camps = [] }) {
+function MapView({ requests = [], allRequests = requests, responders = [], activeIncidentLocations = [], selectedRequestId, onAcceptTask, acceptingRequestId, camps = [] }) {
     const markerRefs = useRef({})
     const [activeLegendKeys, setActiveLegendKeys] = useState(() => new Set(legendItems.map((item) => item.key)))
     const [isLegendExpanded, setIsLegendExpanded] = useState(true)
@@ -275,11 +304,16 @@ function MapView({ requests = [], responders = [], selectedRequestId, onAcceptTa
     }
     const visibleRequests = requests.filter((request) => isLegendActive(getLegendKey(request.urgency, request.status)))
     const validVisibleRequests = visibleRequests.filter((request) => {
-        const lat = Number(request.location?.lat ?? request.lat)
-        const lng = Number(request.location?.lng ?? request.lng)
+        const lat = request.location?.lat ?? request.lat
+        const lng = request.location?.lng ?? request.lng
 
-        return !Number.isNaN(lat) && !Number.isNaN(lng)
+        return getCoordinateKey(lat, lng) !== null
     })
+    const activeIncidentCoordinates = new Set(
+        activeIncidentLocations
+            .map((request) => getCoordinateKey(request.location?.lat ?? request.lat, request.location?.lng ?? request.lng))
+            .filter(Boolean),
+    )
 
     // Fixed: Handles both flat lat/lng properties and nested location objects safely
     const validResponders = responders.filter((responder) => {
@@ -292,6 +326,63 @@ function MapView({ requests = [], responders = [], selectedRequestId, onAcceptTa
     const visibleCamps = isLegendActive('shelter') ? camps : []
     const selectedRequest = validVisibleRequests.find((request) => request.id === selectedRequestId) ?? null
 
+    const activeIncidentGroups = new Map()
+    activeIncidentLocations.forEach((incident) => {
+        const latitude = incident.location?.lat ?? incident.lat
+        const longitude = incident.location?.lng ?? incident.lng
+        const coordinateKey = getCoordinateKey(latitude, longitude)
+        if (!coordinateKey) return
+
+        if (!activeIncidentGroups.has(coordinateKey)) {
+            activeIncidentGroups.set(coordinateKey, {
+                coordinateKey,
+                lat: Number(latitude),
+                lng: Number(longitude),
+                incidents: [],
+            })
+        }
+        activeIncidentGroups.get(coordinateKey).incidents.push(incident)
+    })
+
+    const requestMarkerGroups = []
+    const activeRequestGroups = new Map()
+    validVisibleRequests.forEach((request, index) => {
+        const lat = Number(request.location?.lat ?? request.lat)
+        const lng = Number(request.location?.lng ?? request.lng)
+        const coordinateKey = getCoordinateKey(lat, lng)
+
+        if (activeIncidentCoordinates.has(coordinateKey)) {
+            if (!activeRequestGroups.has(coordinateKey)) {
+                activeRequestGroups.set(coordinateKey, {
+                    key: `active-${coordinateKey}`,
+                    coordinateKey,
+                    lat,
+                    lng,
+                    requests: [],
+                })
+            }
+            activeRequestGroups.get(coordinateKey).requests.push(request)
+            return
+        }
+
+        requestMarkerGroups.push({
+            key: request.id ?? `request-${index}`,
+            coordinateKey,
+            lat,
+            lng,
+            requests: [request],
+        })
+    })
+    requestMarkerGroups.push(...activeRequestGroups.values())
+
+    const representedCoordinates = new Set([
+        ...requestMarkerGroups.map((group) => group.coordinateKey),
+        ...validResponders.map((responder) => getCoordinateKey(responder.location?.lat ?? responder.lat, responder.location?.lng ?? responder.lng)),
+        ...visibleCamps.map((camp) => getCoordinateKey(camp.location?.lat, camp.location?.lng)),
+    ].filter(Boolean))
+    const unrepresentedActiveIncidents = [...activeIncidentGroups.values()]
+        .filter((group) => !representedCoordinates.has(group.coordinateKey))
+
     return (
         <div className="relative h-full w-full overflow-hidden">
             <MapContainer
@@ -301,33 +392,64 @@ function MapView({ requests = [], responders = [], selectedRequestId, onAcceptTa
                 scrollWheelZoom
             >
                 <MapScrollGuard />
-                <MapBounds requests={validVisibleRequests} responders={validResponders} />
+                <MapBounds activeIncidentLocations={activeIncidentLocations} requests={validVisibleRequests} responders={validResponders} />
                 <FlyToSelected selectedRequest={selectedRequest} markerRefs={markerRefs} />
                 <TileLayer
                     attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
                     url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                 />
 
-                {validVisibleRequests.map((request) => {
-                    const lat = Number(request.location?.lat ?? request.lat)
-                    const lng = Number(request.location?.lng ?? request.lng)
-
-                    return (
-                        <Marker
-                            key={request.id}
-                            position={[lat, lng]}
-                            icon={createRequestIcon(request.urgency, request.status)}
-                            ref={(marker) => {
+                {requestMarkerGroups.map((group) => (
+                    <Marker
+                        key={group.key}
+                        position={[group.lat, group.lng]}
+                        icon={createRequestIcon(group.requests[0].urgency, group.requests[0].status, activeIncidentCoordinates.has(group.coordinateKey))}
+                        ref={(marker) => {
+                            group.requests.forEach((request) => {
                                 if (marker) markerRefs.current[request.id] = marker
                                 else delete markerRefs.current[request.id]
-                            }}
-                        >
-                            <Popup>
-                                <RequestPopup request={request} onAcceptTask={onAcceptTask} />
-                            </Popup>
-                        </Marker>
-                    )
-                })}
+                            })
+                        }}
+                    >
+                        <Popup>
+                            <div className="space-y-3">
+                                {group.requests.map((request) => (
+                                    <RequestPopup key={request.id} request={request} onAcceptTask={onAcceptTask} acceptingRequestId={acceptingRequestId} />
+                                ))}
+                            </div>
+                        </Popup>
+                    </Marker>
+                ))}
+
+                {unrepresentedActiveIncidents.map((group) => (
+                    <Marker
+                        key={`active-incident-${group.coordinateKey}`}
+                        position={[group.lat, group.lng]}
+                        icon={createRequestIcon('CRITICAL', 'PENDING', true)}
+                    >
+                        <Popup>
+                            <div className="space-y-2 text-sm text-slate-800">
+                                {group.incidents.map((incident, index) => {
+                                    const request = allRequests.find((item) => item.id === incident.id)
+                                    return request
+                                        ? (
+                                            <RequestPopup
+                                                key={incident.id}
+                                                request={request}
+                                                onAcceptTask={onAcceptTask}
+                                                acceptingRequestId={acceptingRequestId}
+                                            />
+                                        )
+                                        : (
+                                            <p key={incident.id ?? index} className="text-xs">
+                                                Active incident: {incident.id || `${group.lat.toFixed(5)}, ${group.lng.toFixed(5)}`}
+                                            </p>
+                                        )
+                                })}
+                            </div>
+                        </Popup>
+                    </Marker>
+                ))}
 
                 {validResponders.map((responder, index) => {
                     const lat = Number(responder.location?.lat ?? responder.lat)
@@ -337,7 +459,7 @@ function MapView({ requests = [], responders = [], selectedRequestId, onAcceptTa
                         <Marker
                             key={`responder-${responder.id ?? responder.username ?? index}`}
                             position={[lat, lng]}
-                            icon={responderIcon}
+                            icon={createResponderIcon(activeIncidentCoordinates.has(getCoordinateKey(lat, lng)))}
                         >
                             <Popup>
                                 <ResponderPopup responder={responder} />
@@ -350,7 +472,7 @@ function MapView({ requests = [], responders = [], selectedRequestId, onAcceptTa
                     <Marker
                         key={camp.id}
                         position={[camp.location.lat, camp.location.lng]}
-                        icon={createCustomIcon('SHELTER', 'SHELTER')}
+                        icon={createCustomIcon('SHELTER', 'SHELTER', activeIncidentCoordinates.has(getCoordinateKey(camp.location.lat, camp.location.lng)))}
                     >
                         <Popup>
                             <div className="min-w-48 bg-slate-900 p-1 text-sm text-slate-300">
@@ -370,6 +492,10 @@ function MapView({ requests = [], responders = [], selectedRequestId, onAcceptTa
                     {isLegendExpanded ? <ChevronDown size={15} className="text-slate-500" aria-label="Collapse legend" /> : <ChevronUp size={15} className="text-slate-500" aria-label="Expand legend" />}
                 </button>
                 {isLegendExpanded && <div className="mt-2 grid grid-cols-1 gap-y-1">
+                    <div className="flex items-center gap-2.5 py-1 text-xs text-slate-300">
+                        <span className="active-incident-legend-dot" aria-hidden="true" />
+                        <span>Active Incident</span>
+                    </div>
                     {legendItems.map((item) => (
                         <button key={item.label} type="button" className={`flex items-center gap-2.5 py-1 text-left text-xs transition-opacity ${isLegendActive(item.key) ? 'text-slate-300' : 'text-slate-600 opacity-60'}`} onClick={() => toggleLegendKey(item.key)} aria-pressed={isLegendActive(item.key)}>
                             <span aria-hidden="true">{item.symbol}</span>
@@ -391,8 +517,11 @@ function getLegendKey(urgency, status) {
 
 MapView.propTypes = {
     requests: PropTypes.arrayOf(PropTypes.object).isRequired,
+    allRequests: PropTypes.arrayOf(PropTypes.object),
+    activeIncidentLocations: PropTypes.arrayOf(PropTypes.object),
     camps: PropTypes.arrayOf(PropTypes.object).isRequired,
     onAcceptTask: PropTypes.func.isRequired,
+    acceptingRequestId: PropTypes.string,
     selectedRequestId: PropTypes.string,
     responders: PropTypes.arrayOf(PropTypes.object),
 }

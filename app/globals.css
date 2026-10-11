@@ -43,3 +43,54 @@ body {
   animation: radar-pulse 2s infinite ease-out;
   pointer-events: none;
 }
+
+.active-incident-indicator {
+  position: absolute;
+  z-index: 3;
+  top: var(--active-incident-top, 17px);
+  left: var(--active-incident-left, 17px);
+  width: 13px;
+  height: 13px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #dc2626;
+  box-shadow: 0 0 0 2px rgba(127, 29, 29, 0.8), 0 0 10px rgba(220, 38, 38, 0.9);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.active-incident-indicator::after {
+  position: absolute;
+  inset: -5px;
+  border: 2px solid rgba(220, 38, 38, 0.7);
+  border-radius: 50%;
+  animation: active-incident-pulse 1.8s ease-out infinite;
+  content: "";
+}
+
+.active-incident-legend-dot {
+  width: 11px;
+  height: 11px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #dc2626;
+  box-shadow: 0 0 0 2px rgba(127, 29, 29, 0.8), 0 0 8px rgba(220, 38, 38, 0.8);
+}
+
+@keyframes active-incident-pulse {
+  0% {
+    opacity: 0.8;
+    transform: scale(0.55);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .active-incident-indicator::after {
+    animation: none;
+  }
+}

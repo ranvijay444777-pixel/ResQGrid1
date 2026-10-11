@@ -1,16 +1,18 @@
 "use client"
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Check, Filter, Search } from 'lucide-react'
 import dynamic from 'next/dynamic'
 import { useEffect } from 'react'
-import { getIncidents } from '@/app/actions/incidentActions'
+import { acceptIncident } from '@/app/actions/incidentActions'
 import { getResponders as getMongoResponders } from '@/app/actions/userActions'
 const MapView = dynamic(() => import('@/components/MapView.js'), { ssr: false })
 
 const categories = [
 	'Medical Supplies',
+	'Boat Rescue',
 	'Flood Evacuation',
 	'Food & Water',
+	'Shelter',
 	'Power Outage',
 	'Shelter Request',
 	'Structural Damage',
@@ -30,7 +32,12 @@ const statusStyles = {
 
 function ResponderMap() {
 	const [requests, setRequests] = useState([])
+	const [activeIncidentLocations, setActiveIncidentLocations] = useState([])
 	const [responders, setResponders] = useState([])
+	const [acceptingRequestId, setAcceptingRequestId] = useState(null)
+	const [acceptError, setAcceptError] = useState('')
+	const refreshSequence = useRef(0)
+	const acceptanceInFlight = useRef(false)
 	const [camps] = useState([])
 	const [selectedRequestId, setSelectedRequestId] = useState(null)
 	const [searchQuery, setSearchQuery] = useState('')
@@ -40,10 +47,27 @@ function ResponderMap() {
 		let isCurrent = true
 
 		const loadRequests = async () => {
-			const [incidents, nextResponders] = await Promise.all([getIncidents(), getMongoResponders()])
-			if (isCurrent) {
-				setRequests(incidents)
-				setResponders(nextResponders)
+			const sequence = ++refreshSequence.current
+			try {
+				const [incidentResponse, nextResponders] = await Promise.all([
+					fetch('/api/incidents', { cache: 'no-store' }),
+					getMongoResponders(),
+				])
+				const incidentPayload = await incidentResponse.json()
+				if (!incidentResponse.ok) {
+					throw new Error(incidentPayload.error || `Incident API failed (${incidentResponse.status})`)
+				}
+				if (!Array.isArray(incidentPayload.incidents) || !Array.isArray(incidentPayload.activeIncidents)) {
+					throw new Error('Incident API returned an invalid response.')
+				}
+
+				if (isCurrent && sequence === refreshSequence.current && !acceptanceInFlight.current) {
+					setRequests(incidentPayload.incidents)
+					setActiveIncidentLocations(incidentPayload.activeIncidents)
+					setResponders(nextResponders)
+				}
+			} catch (error) {
+				console.error('[ResponderMap] Unable to refresh map data:', error)
 			}
 		}
 
@@ -56,10 +80,40 @@ function ResponderMap() {
 		}
 	}, [])
 
-	const handleAcceptTask = (id) => {
-		setRequests((currentRequests) => currentRequests.map((request) => (
-			request.id === id ? { ...request, status: 'IN_PROGRESS' } : request
-		)))
+	const handleAcceptTask = async (id) => {
+		if (!id || acceptingRequestId) return
+		setAcceptError('')
+		setAcceptingRequestId(id)
+		acceptanceInFlight.current = true
+		refreshSequence.current += 1
+
+		try {
+			const result = await acceptIncident(id)
+			if (result?.error) {
+				setAcceptError(result.error)
+				return false
+			}
+
+			setRequests((currentRequests) => currentRequests.map((request) => (
+				request.id === id
+					? {
+						...request,
+						status: result.assignment.incidentStatus,
+						assignedResponderId: result.assignment.responderId,
+						assignedResponderName: result.assignment.responderName,
+					}
+					: request
+			)))
+			return true
+		} catch (error) {
+			console.error('[ResponderMap] Task acceptance failed:', error)
+			setAcceptError('Unable to accept this task right now. Please try again.')
+			return false
+		} finally {
+			acceptanceInFlight.current = false
+			refreshSequence.current += 1
+			setAcceptingRequestId(null)
+		}
 	}
 
 	const toggleCategory = (category) => {
@@ -75,7 +129,6 @@ function ResponderMap() {
 		const searchText = `${request.id || ''} ${category} ${request.requesterName || ''} ${request.phone || ''} ${request.description || ''}`.toLowerCase()
 		return searchText.includes(searchQuery.toLowerCase().trim()) && selectedCategories.includes(category)
 	})
-
 	return (
 		<main className="grid min-h-[calc(100vh-4rem)] grid-cols-1 bg-slate-950 lg:grid-cols-[16rem_minmax(0,1fr)_24rem]">
 			<aside className="border-b border-slate-800 bg-slate-900/90 p-4 lg:border-b-0 lg:border-r">
@@ -107,7 +160,8 @@ function ResponderMap() {
 
 			<section className="min-h-[32rem] min-w-0 bg-slate-950 p-3">
 				<div className="h-full min-h-[32rem] overflow-hidden border border-slate-800 bg-slate-900">
-					<MapView camps={camps} onAcceptTask={handleAcceptTask} requests={visibleRequests} responders={responders} selectedRequestId={selectedRequestId} />
+					{acceptError && <p role="alert" className="mb-3 border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">{acceptError}</p>}
+					<MapView activeIncidentLocations={activeIncidentLocations} allRequests={requests} acceptingRequestId={acceptingRequestId} camps={camps} onAcceptTask={handleAcceptTask} requests={visibleRequests} responders={responders} selectedRequestId={selectedRequestId} />
 				</div>
 			</section>
 
@@ -132,9 +186,9 @@ function ResponderMap() {
 										{(request.status || 'PENDING') === 'PENDING' ? (request.urgency || 'HIGH') : (request.status || 'PENDING').replace('_', ' ')}
 									</span>
 								</div>
-								<div className="space-y-1 text-xs"><p className="text-slate-300">{request.requesterName || 'Anonymous requester'}</p><p className="text-slate-500">{request.phone || 'No phone number provided'}</p></div>
+								<div className="space-y-1 text-xs"><p className="text-slate-300">{request.requesterName || request.fullName || 'Anonymous requester'}</p><p className="text-slate-500">{request.phone || 'No phone number provided'}</p>{request.assignedResponderName && <p className="text-emerald-400">Assigned to {request.assignedResponderName}</p>}</div>
 								<p className="text-xs leading-relaxed text-slate-400">{request.description || ''}</p>
-								{(request.status || 'PENDING') === 'PENDING' || (request.status || 'PENDING') === 'UNASSIGNED' ? <button type="button" className="w-full rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-400 hover:bg-red-500/20" onClick={(event) => { event.stopPropagation(); setSelectedRequestId(request.id); handleAcceptTask(request.id) }}>Accept Task</button> : <p className={`flex items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-xs font-semibold ${(request.status || 'PENDING') === 'COMPLETED' ? 'border-sky-500/20 bg-sky-500/10 text-sky-400' : 'border-emerald-500/20 bg-emerald-500/10 text-emerald-400'}`}><Check size={14} />{(request.status || 'PENDING') === 'COMPLETED' ? 'Completed' : 'Task in progress'}</p>}
+								{(request.status || 'PENDING') === 'PENDING' || (request.status || 'PENDING') === 'UNASSIGNED' ? <button type="button" disabled={Boolean(acceptingRequestId)} className="w-full rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-400 hover:bg-red-500/20 disabled:cursor-wait disabled:opacity-60" onClick={(event) => { event.stopPropagation(); setSelectedRequestId(request.id); void handleAcceptTask(request.id) }}>{acceptingRequestId === request.id ? 'Accepting...' : 'Accept Task'}</button> : <p className={`flex items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-xs font-semibold ${(request.status || 'PENDING') === 'COMPLETED' || (request.status || 'PENDING') === 'RESOLVED' ? 'border-sky-500/20 bg-sky-500/10 text-sky-400' : 'border-emerald-500/20 bg-emerald-500/10 text-emerald-400'}`}><Check size={14} />{(request.status || 'PENDING') === 'COMPLETED' || (request.status || 'PENDING') === 'RESOLVED' ? 'Completed' : `Assigned${request.assignedResponderName ? ` to ${request.assignedResponderName}` : ''}`}</p>}
 							</article>
 						)
 					})}

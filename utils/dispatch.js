@@ -1,5 +1,5 @@
 import neo4j from "neo4j-driver"
-import { runCypher } from "../lib/neo4j.js"
+import driver, { runCypher } from "../lib/neo4j.js"
 
 export async function findNearestResponders(incidentId, radiusInMeters = 10000, limit = 10) {
   if (!incidentId) throw new TypeError("incidentId is required")
@@ -67,4 +67,71 @@ export async function assignResponderToIncident(
       updatedAt: Number(updatedAt),
     },
   )
+}
+
+export async function acceptIncidentForResponder({ incidentId, responderId, responderName, responderEmail }) {
+  const session = driver.session()
+
+  try {
+    return await session.executeWrite(async (transaction) => {
+      const incidentLock = await transaction.run(
+        `
+          MATCH (incident:Incident {id: $incidentId})
+          SET incident._acceptLock = true
+          REMOVE incident._acceptLock
+          RETURN incident.status AS status
+        `,
+        { incidentId },
+      )
+
+      if (incidentLock.records.length === 0) {
+        return { success: false, reason: "INCIDENT_NOT_FOUND" }
+      }
+
+      const incidentStatus = String(incidentLock.records[0].get("status") ?? "").toUpperCase()
+      if (!["PENDING", "UNASSIGNED"].includes(incidentStatus)) {
+        return { success: false, reason: "INVALID_INCIDENT_STATUS", status: incidentStatus }
+      }
+
+      await transaction.run(
+        `
+          MERGE (responder:Responder {id: $responderId})
+          ON CREATE SET responder.username = $responderEmail,
+                        responder.fullName = $responderName,
+                        responder.status = 'AVAILABLE'
+          ON MATCH SET responder.username = coalesce(responder.username, $responderEmail),
+                        responder.fullName = coalesce(responder.fullName, $responderName),
+                        responder.status = coalesce(responder.status, 'AVAILABLE')
+        `,
+        { responderId, responderName, responderEmail },
+      )
+
+      const assignment = await transaction.run(
+        `
+          MATCH (incident:Incident {id: $incidentId})
+          MATCH (responder:Responder {id: $responderId})
+          WHERE incident.status IN ['PENDING', 'UNASSIGNED']
+          MERGE (responder)-[assignment:ASSIGNED_TO]->(incident)
+          SET assignment.status = 'IN_PROGRESS',
+              assignment.updatedAt = $updatedAt,
+              incident.status = 'IN_PROGRESS',
+              responder.status = 'DISPATCHED'
+          RETURN incident.id AS incidentId,
+            incident.status AS incidentStatus,
+            responder.id AS responderId,
+            responder.fullName AS responderName,
+            responder.status AS responderStatus
+        `,
+        { incidentId, responderId, updatedAt: Date.now() },
+      )
+
+      if (assignment.records.length === 0) {
+        return { success: false, reason: "ASSIGNMENT_CONFLICT" }
+      }
+
+      return { success: true, ...assignment.records[0].toObject() }
+    })
+  } finally {
+    await session.close()
+  }
 }
