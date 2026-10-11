@@ -19,33 +19,37 @@ export default function SignUpPage() {
     setError("")
     setLoading(true)
 
-    const formData = new FormData()
-    formData.append("name", name)
-    formData.append("email", email)
-    formData.append("password", password)
+    try {
+      const normalizedEmail = email.trim().toLowerCase()
+      const formData = new FormData()
+      formData.append("name", name.trim())
+      formData.append("email", normalizedEmail)
+      formData.append("password", password)
 
-    // 1. Call Server Action to register user in MongoDB
-    const res = await registerUser(null, formData)
+      const res = await registerUser(null, formData)
 
-    if (res?.error) {
-      setError(res.error)
+      if (res?.error) {
+        setError(res.error)
+        return
+      }
+
+      const signInRes = await signIn("credentials", {
+        email: normalizedEmail,
+        password,
+        redirect: false,
+      })
+
+      if (signInRes?.error) {
+        setError("Account created, but automatic sign-in failed. Please log in manually.")
+      } else {
+        router.push("/dashboard")
+        router.refresh()
+      }
+    } catch (error) {
+      console.error("Signup failed:", error)
+      setError("Unable to complete signup right now. Please try again.")
+    } finally {
       setLoading(false)
-      return
-    }
-
-    // 2. Automatically log in the user after successful sign-up
-    const signInRes = await signIn("credentials", {
-      email,
-      password,
-      redirect: false,
-    })
-
-    if (signInRes?.error) {
-      setError("Account created, but automatic sign-in failed. Please log in manually.")
-      setLoading(false)
-    } else {
-      router.push("/dashboard")
-      router.refresh()
     }
   }
 

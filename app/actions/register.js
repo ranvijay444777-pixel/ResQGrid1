@@ -5,9 +5,9 @@ import User from "@/models/User"
 import bcrypt from "bcryptjs"
 
 export async function registerUser(prevState, formData) {
-  const name = formData.get("name")
-  const email = formData.get("email")
-  const password = formData.get("password")
+  const name = String(formData.get("name") || "").trim()
+  const email = String(formData.get("email") || "").trim().toLowerCase()
+  const password = String(formData.get("password") || "")
 
   // Basic validation
   if (!name || !email || !password) {
@@ -35,11 +35,15 @@ export async function registerUser(prevState, formData) {
       name,
       email,
       password: hashedPassword,
+      location: {
+        type: "Point",
+        coordinates: [0, 0]
+      }
     })
 
     return { success: true }
   } catch (error) {
     console.error("Registration error:", error)
-    return { error: "Something went wrong. Please try again." }
+    return { error: "Something went wrong. Please try again."+error }
   }
 }
