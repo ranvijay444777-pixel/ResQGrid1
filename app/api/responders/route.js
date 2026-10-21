@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { dbConnect } from "@/lib/dbConnect";
 import User from "@/models/User";
 import bcrypt from "bcryptjs";
+import { normalizeResponderCategory } from "@/utils/responderCategories";
 
 export async function POST(req) {
   try {
@@ -9,14 +10,15 @@ export async function POST(req) {
 
     const body = await req.json();
     const { name, email, password, type, location } = body;
+    const category = normalizeResponderCategory(type);
 
-    // Responder locations are stored as [latitude, longitude].
+    // The request form sends [latitude, longitude]; persist GeoJSON as [longitude, latitude].
     const lat = Number(location?.coordinates?.[0]);
     const lng = Number(location?.coordinates?.[1]);
 
-    if (!name || !email || !password || isNaN(lat) || isNaN(lng)) {
+    if (!name || !email || !password || !category || isNaN(lat) || isNaN(lng)) {
       return NextResponse.json(
-        { error: "Missing required responder fields or coordinates." },
+        { error: "Valid name, email, password, responder category, and coordinates are required." },
         { status: 400 }
       );
     }
@@ -40,13 +42,13 @@ export async function POST(req) {
       email: email.toLowerCase(),
       password: hashedPassword,
       role: "responder",
-      type,
-      teamType: type,
+      type: category,
+      teamType: category,
       lat,
       lng,
       location: {
         type: "Point",
-        coordinates: [lat, lng],
+        coordinates: [lng, lat],
         lat,
         lng,
       },

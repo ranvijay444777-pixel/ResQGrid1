@@ -5,10 +5,21 @@ export const dynamic = "force-dynamic"
 
 export async function GET() {
   try {
-    const incidents = await getIncidents()
+    const incidents = (await getIncidents()).filter((incident) => {
+      const status = String(incident.status || "").toUpperCase()
+      return status !== "RESOLVED" && status !== "COMPLETED"
+    })
     const activeIncidents = incidents
-      .filter((incident) => incident.isActiveIncident)
-      .map(({ id, lat, lng, location }) => ({ id, lat, lng, location }))
+      .filter((incident) => incident.isActiveIncident && incident.id)
+      .map(({ id, lat, lng, location, status, urgency, isAssigned }) => ({
+        id,
+        lat,
+        lng,
+        location,
+        status,
+        urgency,
+        isAssigned,
+      }))
 
     return NextResponse.json({ incidents, activeIncidents })
   } catch (error) {

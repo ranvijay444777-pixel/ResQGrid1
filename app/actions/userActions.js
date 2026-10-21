@@ -2,6 +2,7 @@
 
 import { dbConnect } from "@/lib/dbConnect"
 import User from "@/models/User"
+import { normalizeResponderCategory } from "@/utils/responderCategories"
 
 export async function getResponders() {
   await dbConnect()
@@ -11,7 +12,7 @@ export async function getResponders() {
     .lean()
 
   return responders.map((responder) => {
-    const [locationLat, locationLng] = responder.location?.coordinates ?? []
+    const [locationLng, locationLat] = responder.location?.coordinates ?? []
     const lat = Number(responder.lat ?? locationLat)
     const lng = Number(responder.lng ?? locationLng)
 
@@ -20,8 +21,8 @@ export async function getResponders() {
       username: responder.username || responder.fullName || responder.name || "Responder",
       fullName: responder.fullName || responder.name || "Responder",
       phone: responder.phone || "N/A",
-      type: responder.type || responder.teamType || "Responder",
-      teamType: responder.teamType || responder.type || "Responder",
+      type: normalizeResponderCategory(responder.type) || normalizeResponderCategory(responder.teamType) || "Responder",
+      teamType: normalizeResponderCategory(responder.teamType) || normalizeResponderCategory(responder.type) || "Responder",
       status: responder.status || "AVAILABLE",
       lat,
       lng,

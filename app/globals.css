@@ -25,6 +25,34 @@ body {
   font-family: Arial, Helvetica, sans-serif;
 }
 
+.leaflet-div-icon.custom-emergency-pin,
+.leaflet-div-icon.custom-glow-pin,
+.leaflet-div-icon.custom-responder-node,
+.leaflet-div-icon.leaflet-data-marker,
+.leaflet-div-icon.bg-transparent {
+  border: 0;
+  background: transparent;
+}
+
+.responder-node-shell {
+  display: flex;
+  width: 25px;
+  height: 25px;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #1c2541;
+  border-radius: 9999px;
+  background: #0b132b;
+}
+
+.responder-node-core {
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  background: #38bdf8;
+  box-shadow: 0 0 8px #38bdf8;
+}
+
 @keyframes radar-pulse {
   0% {
     transform: scale(0.6);
@@ -42,6 +70,24 @@ body {
   border-radius: 50%;
   animation: radar-pulse 2s infinite ease-out;
   pointer-events: none;
+}
+
+.critical-pin-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: critical-pin-pulse 1.8s ease-out infinite;
+}
+
+@keyframes critical-pin-pulse {
+  0% {
+    opacity: 0.8;
+    transform: scale(0.7);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.8);
+  }
 }
 
 .active-incident-indicator {
@@ -91,6 +137,10 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .active-incident-indicator::after {
+    animation: none;
+  }
+
+  .critical-pin-pulse {
     animation: none;
   }
 }

@@ -6,13 +6,18 @@ import PropTypes from 'prop-types'
 import { MapPin } from 'lucide-react'
 import { createIncident } from '@/app/actions/incidentActions'
 
-const categories = ['Medical Supplies', 'Boat Rescue', 'Food & Water', 'Shelter']
+const categories = [
+	{ label: 'Medical', value: 'medical' },
+	{ label: 'Water Rescue', value: 'water_rescue' },
+	{ label: 'Food & Water', value: 'food_water' },
+	{ label: 'Shelter', value: 'shelter' },
+]
 const urgencyLevels = ['CRITICAL', 'HIGH', 'MEDIUM']
 
 function SOSForm({ onSubmitSuccess = () => {} }) {
 	const [fullName, setFullName] = useState('')
 	const [phone, setPhone] = useState('')
-	const [category, setCategory] = useState('Medical Supplies')
+	const [category, setCategory] = useState('medical')
 	const [urgency, setUrgency] = useState('HIGH')
 	const [description, setDescription] = useState('')
 
@@ -165,7 +170,7 @@ function SOSForm({ onSubmitSuccess = () => {} }) {
 
 			setFullName('')
 			setPhone('')
-			setCategory('Medical Supplies')
+			setCategory('medical')
 			setUrgency('HIGH')
 			setDescription('')
 			setLocation({ lat: null, lng: null })
@@ -252,8 +257,8 @@ function SOSForm({ onSubmitSuccess = () => {} }) {
 						onChange={(event) => setCategory(event.target.value)}
 					>
 						{categories.map((option) => (
-							<option key={option} value={option}>
-								{option}
+							<option key={option.value} value={option.value}>
+								{option.label}
 							</option>
 						))}
 					</select>

@@ -6,6 +6,7 @@ import { useSession, signOut } from 'next-auth/react'
 import {
     AlertTriangle,
     Activity,
+    LayoutDashboard,
     Map,
     LogIn,
     LogOut,
@@ -15,8 +16,15 @@ import {
 
 const allTabs = [
     {
+        href: '/dashboard',
+        label: 'Dashboard',
+        icon: LayoutDashboard,
+        requiresAuth: true,
+        allowedRoles: ['responder', 'root'],
+    },
+    {
         href: '/map',
-        label: 'Map View',
+        label: 'Live Map',
         icon: Map,
         requiresAuth: true,
         allowedRoles: ['responder', 'root'],
@@ -30,10 +38,10 @@ const allTabs = [
     },
     {
         href: '/adminConsole',
-        label: 'Command Center',
+        label: 'Admin Console',
         icon: Activity,
         requiresAuth: true,
-        allowedRoles: ['responder', 'root'],
+        allowedRoles: ['root'],
     },
     {
         href: '/createResp',
@@ -109,8 +117,8 @@ function Navbar() {
                 {isLoading ? (
                     <div className="h-9 w-48 animate-pulse rounded-md bg-slate-800/60" />
                 ) : (
-                    visibleTabs.map(({ href, label, icon: Icon, key }) => {
-                        const isActive = pathname === href
+                    visibleTabs.map(({ href, label, icon: Icon }) => {
+                        const isActive = pathname === href || pathname.startsWith(`${href}/`)
 
                         return (
                             <Link

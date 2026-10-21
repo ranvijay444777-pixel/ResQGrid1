@@ -1,5 +1,6 @@
 "use client"
 import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import {
 	AlertCircle,
 	CheckCircle2,
@@ -12,12 +13,18 @@ import {
 	Users,
 } from 'lucide-react'
 import { useEffect } from 'react'
-import { getIncidents } from '@/app/actions/incidentActions'
+import {
+	clearAllIncidents,
+	getIncidents,
+} from '@/app/actions/incidentActions'
 
 function AdminConsole() {
+	const router = useRouter()
 	const [requestedSupplies, setRequestedSupplies] = useState([])
 	const [dispatchedSupplies, setDispatchedSupplies] = useState([])
 	const [incidents, setIncidents] = useState([])
+	const [isClearing, setIsClearing] = useState(false)
+	const [clearMessage, setClearMessage] = useState('')
 	const activeRequests = incidents.filter((request) => request.status !== 'COMPLETED')
 	const availableBeds = 0
 	const activeVolunteers = 0
@@ -62,6 +69,29 @@ function AdminConsole() {
 		))
 	}
 
+	const handleClearIncidents = async () => {
+		if (!window.confirm("Are you sure you want to permanently clear all incidents from MongoDB and Neo4j? Responders will be reset to AVAILABLE.")) {
+			return
+		}
+
+		setIsClearing(true)
+		setClearMessage('')
+		try {
+			await clearAllIncidents()
+			setIncidents([])
+			setClearMessage('All incidents successfully wiped from database and graph.')
+			router.refresh()
+		} catch (error) {
+			setClearMessage(
+				error.message?.includes('Forbidden')
+					? "You don't have permission to clear incidents. Root administrator access is required."
+					: error.message || 'Unable to clear incidents. Please try again.',
+			)
+		} finally {
+			setIsClearing(false)
+		}
+	}
+
 	return (
 		<main className="min-h-screen bg-slate-950 p-4 text-slate-100 sm:p-6 lg:p-8">
 			<div className="mx-auto max-w-7xl space-y-8">
@@ -87,6 +117,39 @@ function AdminConsole() {
 							</div>
 						</article>
 					))}
+				</section>
+
+				<section
+					className="rounded-xl border border-red-500/30 bg-red-950/20 p-5 shadow-lg shadow-red-950/10 sm:p-6"
+					aria-labelledby="database-maintenance-title"
+				>
+					<div className="flex flex-wrap items-center justify-between gap-5">
+						<div>
+							<h2 id="database-maintenance-title" className="text-lg font-semibold text-red-200">
+								Emergency Database Maintenance
+							</h2>
+							<p className="mt-1 max-w-2xl text-sm text-slate-400">
+								Clear all emergency incidents from MongoDB and Neo4j and reset responders to AVAILABLE.
+							</p>
+							{clearMessage && (
+								<p
+									className={`mt-3 text-sm ${clearMessage.startsWith('All incidents successfully') ? 'text-emerald-300' : 'text-red-300'}`}
+									role={clearMessage.startsWith('All incidents successfully') ? 'status' : 'alert'}
+								>
+									{clearMessage}
+								</p>
+							)}
+						</div>
+						<button
+							type="button"
+							onClick={handleClearIncidents}
+							disabled={isClearing}
+							className="inline-flex items-center gap-2 rounded-lg border border-red-500/50 bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-red-500 disabled:cursor-wait disabled:opacity-60"
+						>
+							<TriangleAlert size={16} aria-hidden="true" />
+							{isClearing ? 'Clearing incidents...' : 'Clear All Incidents'}
+						</button>
+					</div>
 				</section>
 
 				<section className="overflow-hidden rounded-xl border border-white/5 bg-slate-900/40 shadow-lg shadow-black/20 backdrop-blur-md">

@@ -118,8 +118,9 @@ export default function CreateResponderForm() {
                         className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
                     >
                         <option value="medical">Medical</option>
-                        <option value="food and water">Food and Water</option>
-                        <option value="flood and shelter">Flood and Shelter</option>
+                        <option value="water_rescue">Water Rescue</option>
+                        <option value="food_water">Food &amp; Water</option>
+                        <option value="shelter">Shelter</option>
                     </select>
                 </div>
 

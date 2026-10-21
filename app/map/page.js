@@ -8,15 +8,12 @@ import { getResponders as getMongoResponders } from '@/app/actions/userActions'
 const MapView = dynamic(() => import('@/components/MapView.js'), { ssr: false })
 
 const categories = [
-	'Medical Supplies',
-	'Boat Rescue',
-	'Flood Evacuation',
-	'Food & Water',
-	'Shelter',
-	'Power Outage',
-	'Shelter Request',
-	'Structural Damage',
+	{ value: 'medical', label: 'Medical' },
+	{ value: 'water_rescue', label: 'Water Rescue' },
+	{ value: 'food_water', label: 'Food & Water' },
+	{ value: 'shelter', label: 'Shelter' },
 ]
+const categoryKeys = categories.map(({ value }) => value)
 const urgencyStyles = {
 	CRITICAL: 'border-red-500/30 bg-red-500/10 text-red-400',
 	HIGH: 'border-orange-500/30 bg-orange-500/10 text-orange-400',
@@ -41,7 +38,7 @@ function ResponderMap() {
 	const [camps] = useState([])
 	const [selectedRequestId, setSelectedRequestId] = useState(null)
 	const [searchQuery, setSearchQuery] = useState('')
-	const [selectedCategories, setSelectedCategories] = useState(categories)
+	const [selectedCategories, setSelectedCategories] = useState(categoryKeys)
 
 	useEffect(() => {
 		let isCurrent = true
@@ -72,11 +69,26 @@ function ResponderMap() {
 		}
 
 		loadRequests()
+		const handleIncidentUpdates = () => {
+			void loadRequests()
+		}
+		window.addEventListener('resqgrid:incidents-updated', handleIncidentUpdates)
+
+		const incidentChannel = typeof BroadcastChannel === 'undefined'
+			? null
+			: new BroadcastChannel('resqgrid-incidents')
+		if (incidentChannel) {
+			incidentChannel.addEventListener('message', handleIncidentUpdates)
+		}
+
 		const intervalId = setInterval(loadRequests, 5000)
 
 		return () => {
 			isCurrent = false
 			clearInterval(intervalId)
+			window.removeEventListener('resqgrid:incidents-updated', handleIncidentUpdates)
+			incidentChannel?.removeEventListener('message', handleIncidentUpdates)
+			incidentChannel?.close()
 		}
 	}, [])
 
@@ -138,14 +150,14 @@ function ResponderMap() {
 				</div>
 				<p className="mt-1 text-xs text-slate-500">{visibleRequests.length} of {requests.length} requests shown</p>
 				<div className="mt-5 space-y-1">
-					{categories.map((category) => {
+					{categories.map(({ value: category, label }) => {
 						const checked = selectedCategories.includes(category)
 							const count = requests.filter((request) => (request.category || 'General Emergency') === category).length
 						return (
 							<label key={category} className="flex cursor-pointer items-center justify-between rounded-md px-2 py-2 text-xs text-slate-300 hover:bg-slate-800">
 								<span className="flex items-center gap-2">
 									<input type="checkbox" className="h-3.5 w-3.5 accent-red-500" checked={checked} onChange={() => toggleCategory(category)} />
-									{category}
+									{label}
 								</span>
 								<span className="text-slate-500">{count}</span>
 							</label>

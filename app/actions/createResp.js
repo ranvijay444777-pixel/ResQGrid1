@@ -5,6 +5,7 @@ import { dbConnect } from "@/lib/dbConnect"
 import driver from "@/lib/neo4j"
 import User from "@/models/User"
 import bcrypt from "bcryptjs"
+import { normalizeResponderCategory } from "@/utils/responderCategories"
 
 async function runNeo4j(query, params) {
   const session = driver.session()
@@ -24,14 +25,14 @@ export async function createResponder(formData) {
   if (session.user.role !== "root") throw new Error("Forbidden")
 
   const teamName = formData.get("teamName") || formData.get("name")
-  const teamType = formData.get("teamType") || "General"
+  const teamType = normalizeResponderCategory(formData.get("teamType") || formData.get("type"))
   const email = formData.get("email") || formData.get("teamEmail")
   const password = formData.get("password")
   const lat = parseFloat(formData.get("latitude") || formData.get("lat"))
   const lng = parseFloat(formData.get("longitude") || formData.get("lng"))
 
-  if (!teamName || !email || !password || Number.isNaN(lat) || Number.isNaN(lng)) {
-    return { error: "Team name, email, password, latitude, and longitude are required." }
+  if (!teamName || !email || !password || !teamType || Number.isNaN(lat) || Number.isNaN(lng)) {
+    return { error: "Team name, email, valid team type, latitude, and longitude are required." }
   }
 
   await dbConnect()
@@ -43,9 +44,6 @@ export async function createResponder(formData) {
   const username = teamName
   const fullName = teamName
   const phone = "N/A"
-  const responderType = ["medical", "food and water", "flood and shelter"].includes(teamType)
-    ? teamType
-    : "medical"
   const responder = await User.create({
     username,
     fullName,
@@ -54,11 +52,14 @@ export async function createResponder(formData) {
     password: hashedPassword,
     phone,
     role: "responder",
-    type: responderType,
+    type: teamType,
     teamType,
     lat,
     lng,
-    location: { lat, lng },
+    location: {
+      type: "Point",
+      coordinates: [lng, lat],
+    },
   })
 
   await runNeo4j(

@@ -1,4 +1,5 @@
 import mongoose from "mongoose"
+import { RESPONDER_CATEGORIES } from "@/utils/responderCategories"
 
 const UserSchema = new mongoose.Schema(
   {
@@ -17,23 +18,27 @@ const UserSchema = new mongoose.Schema(
       default: "responder"
     },
     type: {
-        type: String,
-      enum: ["medical", "food and water", "flood and shelter"],
+      type: String,
+      enum: RESPONDER_CATEGORIES,
       default: "medical",
     },
-    teamType: { type: String, default: "General" },
+    teamType: {
+      type: String,
+      enum: RESPONDER_CATEGORIES,
+      default: "medical",
+    },
     capabilities: { type: [String], default: [] },
     responderRole: { type: String, default: "Responder" },
     organization: { type: String, default: "" },
     status: {
       type: String,
-      enum: ["AVAILABLE", "DISPATCHED", "OFFLINE", "DELAYED"],
+      enum: ["AVAILABLE", "DISPATCHED", "OFFLINE"],
       default: "AVAILABLE",
     },
     lastPingTimestamp: { type: Number, default: null },
     locationName: { type: String, default: "" },
 
-    // Exact responder location
+    // GeoJSON coordinates use [longitude, latitude].
     location: {
         type: {
             type: String,
@@ -41,7 +46,7 @@ const UserSchema = new mongoose.Schema(
             default: "Point",
         },
         coordinates: {
-            type: [Number],// [latitude, longitude]
+            type: [Number],
             default: undefined,
         },
     },
