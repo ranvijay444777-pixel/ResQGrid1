@@ -20,7 +20,7 @@ const allTabs = [
         label: 'Dashboard',
         icon: LayoutDashboard,
         requiresAuth: true,
-        allowedRoles: ['responder', 'root'],
+        allowedRoles: ['responder'],
     },
     {
         href: '/map',
@@ -69,20 +69,27 @@ function Navbar() {
 
     const role = session?.user?.role
 
+    
     const visibleTabs = allTabs.filter((tab) => {
-        // Public page
+    // Submit SOS is public, but only for logged-out users.
+        if (tab.href === '/SOS') {
+            return !isLoggedIn
+        }
+
+        // Hide authenticated navigation while logged out.
+        if (tab.requiresAuth && !isLoggedIn) {
+            return false
+        }
+
+        // Show public tabs that aren't Submit SOS.
         if (!tab.requiresAuth) {
             return true
         }
 
-        // Not logged in
-        if (!isLoggedIn) {
-            return false
-        }
-
-        // Check role
+        // Enforce allowed roles for authenticated tabs.
         return tab.allowedRoles.includes(role)
     })
+
 
     const handleLogout = async () => {
         await signOut({ callbackUrl: '/login' })
